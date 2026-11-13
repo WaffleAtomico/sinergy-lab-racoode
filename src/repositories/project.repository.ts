@@ -14,22 +14,58 @@ export async function getProjectById(id: number): Promise<Project | undefined> {
 }
 
 export async function createProject(data: NewProject): Promise<Project> {
-  const { data: created, error } = await db.from('projects').insert({
-    ...data,
-    moderationStatus: 'pending',
-  }).select();
+  const { data: created, error } = await db
+    .from('projects')
+    .insert({
+      title: data.title,
+      description: data.description,
+      objective: data.objective,
+      estimated_duration_months: data.estimatedDurationMonths,
+      created_by: data.createdBy,
+      moderation_status: 'pending',
+      project_status: data.projectStatus,
+      reviewed_by: data.reviewedBy,
+      reviewed_at: data.reviewedAt,
+      rejection_reason: data.rejectionReason,
+    })
+    .select()
+    .single();
   if (error) throw error;
   return created;
 }
 
-export async function updateProject(id: number, data: NewProject): Promise<Project | undefined> {
-  const { data: updated, error } = await db.from('projects').update({ ...data }).eq('id', id).select();
+export async function updateProject(
+  id: number,
+  data: Partial<NewProject>
+): Promise<Project | undefined> {
+  const { data: updated, error } = await db
+    .from('projects')
+    .update({
+      title: data.title,
+      description: data.description,
+      objective: data.objective,
+      estimated_duration_months: data.estimatedDurationMonths,
+      created_by: data.createdBy,
+      moderation_status: data.moderationStatus,
+      project_status: data.projectStatus,
+      reviewed_by: data.reviewedBy,
+      reviewed_at: data.reviewedAt,
+      rejection_reason: data.rejectionReason,
+    })
+    .eq('id', id)
+    .select()
+    .maybeSingle();
   if (error) throw error;
-  return updated;
+  return updated ?? undefined;
 }
 
 export async function deleteProject(id: number): Promise<boolean> {
-  const { data, error } = await db.from('projects').delete().eq('id', id).returns();
+  const { data, error } = await db
+    .from('projects')
+    .delete()
+    .eq('id', id)
+    .select()
+    .maybeSingle();
   if (error) throw error;
   return !!data;
 }

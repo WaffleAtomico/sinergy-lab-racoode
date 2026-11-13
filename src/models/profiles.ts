@@ -1,7 +1,5 @@
 import { pgTable, varchar, smallint, date, boolean, timestamp, text, bigint, uuid } from 'drizzle-orm/pg-core';
 
-import { pgTable, varchar, smallint, date, boolean, timestamp, text, bigint, uuid } from 'drizzle-orm/pg-core';
-
 export const profiles = pgTable('profiles', {
   id: uuid('id').primaryKey().notNull(),
   full_name: varchar('full_name', { length: 150 }).notNull(),

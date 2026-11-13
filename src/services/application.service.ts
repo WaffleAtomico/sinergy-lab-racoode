@@ -17,7 +17,13 @@ export class ApplicationService {
     message: string;
     reviewedBy?: string;
   }): Promise<Application> {
-    return createApplication(data);
+    return createApplication({
+      vacancy_id: data.vacancyId,
+      applicant_id: data.applicantId,
+      status: data.status,
+      message: data.message,
+      reviewed_by: data.reviewedBy,
+    });
   }
 
   async update(id: number, data: Partial<Application>): Promise<Application | undefined> {

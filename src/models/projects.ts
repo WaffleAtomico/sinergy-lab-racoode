@@ -1,7 +1,7 @@
-import { pgTable, varchar, text, smallint, timestamp, uuid, bigint } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, text, smallint, timestamp, uuid, bigserial } from 'drizzle-orm/pg-core';
 
 export const projects = pgTable('projects', {
-  id: bigint('id', { mode: 'number' }).primaryKey(),
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
   title: varchar('title', { length: 180 }).notNull(),
   description: text('description', {}).notNull(),
   objective: text('objective', {}).notNull(),

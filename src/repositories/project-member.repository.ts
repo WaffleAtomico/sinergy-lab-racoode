@@ -16,7 +16,7 @@ export async function getProjectMembersByProject(project_id: number): Promise<Pr
     console.error('Error fetching project members:', result.error);
     return [];
   }
-  return result.data as unknown as ProjectMember[];
+  return (result.data ?? []) as ProjectMember[];
 }
 
 export async function getProjectMemberByProjectAndProfile(project_id: number, profile_id: string): Promise<ProjectMember | undefined> {
@@ -42,7 +42,7 @@ export async function addProjectMember(project_id: number, profile_id: string): 
     .select()
     .maybeSingle();
   if (error) {
-    console.error('Error fetching project member:', error);
+    console.error('Error adding project member:', error);
     return undefined;
   }
   return data as ProjectMember | undefined;

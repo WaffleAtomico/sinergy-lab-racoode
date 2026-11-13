@@ -14,7 +14,14 @@ export class ProjectUpdateService {
     content: string;
     updateType: 'progress' | 'final_result';
   }): Promise<ProjectUpdate> {
-    return createProjectUpdate(data);
+    return createProjectUpdate({
+      id: data.id,
+      project_id: data.projectId,
+      created_by: data.createdBy,
+      title: data.title,
+      content: data.content,
+      update_type: data.updateType,
+    });
   }
 
   async delete(id: number): Promise<boolean> {

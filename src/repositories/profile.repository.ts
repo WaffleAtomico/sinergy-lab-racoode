@@ -15,8 +15,12 @@ export interface Profile {
 }
 
 export async function getProfiles(): Promise<Profile[]> {
-  const result = await db.from('profiles').select('*');
-  return result as unknown as Profile[];
+  const { data, error } = await db.from('profiles').select('*');
+  if (error) {
+    console.error('Error fetching profiles:', error);
+    return [];
+  }
+  return data as Profile[];
 }
 
 export async function getProfileById(id: string): Promise<Profile | undefined> {
@@ -56,6 +60,16 @@ export async function updateProfile(id: string, data: Partial<Profile>): Promise
 }
 
 export async function deleteProfile(id: string): Promise<boolean> {
-  const result = await db.from('profiles').delete().eq('id', id);
-  return !!result.count;
+  const { data, error } = await db
+    .from('profiles')
+    .delete()
+    .eq('id', id)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    console.error('Error deleting profile:', error);
+    return false;
+  }
+  return !!data;
 }

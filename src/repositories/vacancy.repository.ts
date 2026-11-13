@@ -16,11 +16,15 @@ export interface Vacancy {
 }
 
 export async function getVacanciesByProject(project_id: number): Promise<Vacancy[]> {
-  const result = await db
+  const { data, error } = await db
     .from('vacancies')
     .select('*')
     .eq('project_id', project_id);
-  return result as unknown as Vacancy[];
+  if (error) {
+    console.error('Error fetching vacancies:', error);
+    return [];
+  }
+  return data as Vacancy[];
 }
 
 export async function getVacancyById(id: number): Promise<Vacancy | undefined> {
@@ -36,7 +40,9 @@ export async function getVacancyById(id: number): Promise<Vacancy | undefined> {
   return result.data as Vacancy | undefined;
 }
 
-export async function createVacancy(vacancy: Omit<Vacancy, 'id' | 'createdAt' | 'updatedAt'>): Promise<Vacancy> {
+export async function createVacancy(
+  vacancy: Omit<Vacancy, 'id' | 'created_at' | 'updated_at'>
+): Promise<Vacancy> {
   const result = await db.from('vacancies').insert(vacancy).select().maybeSingle();
   if (result.error) {
     throw new Error('Failed to create vacancy');
@@ -59,6 +65,15 @@ export async function updateVacancy(id: number, data: Partial<Vacancy>): Promise
 }
 
 export async function deleteVacancy(id: number): Promise<boolean> {
-  const result = await db.from('vacancies').delete().eq('id', id);
-  return !!result.count;
+  const { data, error } = await db
+    .from('vacancies')
+    .delete()
+    .eq('id', id)
+    .select()
+    .maybeSingle();
+  if (error) {
+    console.error('Error deleting vacancy:', error);
+    return false;
+  }
+  return !!data;
 }

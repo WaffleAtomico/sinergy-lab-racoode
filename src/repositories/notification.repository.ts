@@ -2,8 +2,8 @@ import { db } from '../lib/supabase';
 
 export interface Notification {
   id: number;
-  recipientId: string;
-  notificationType: string;
+  recipient_id: string;
+  notification_type: string;
   title: string;
   message: string;
   read_at?: string;
@@ -11,11 +11,17 @@ export interface Notification {
 }
 
 export async function getNotificationsByRecipient(recipientId: string): Promise<Notification[]> {
-  const result = await db
+  const { data, error } = await db
     .from('notifications')
     .select('*')
     .eq('recipient_id', recipientId);
-  return result as unknown as Notification[];
+
+  if (error) {
+    console.error('Error fetching notifications:', error);
+    return [];
+  }
+
+  return data as Notification[];
 }
 
 export async function markNotificationAsRead(id: number, readAt: string): Promise<Notification | undefined> {
@@ -39,7 +45,16 @@ export async function createNotification(data: {
   title: string;
   message: string;
 }): Promise<Notification> {
-  const result = await db.from('notifications').insert(data).select().maybeSingle();
+  const result = await db
+  .from('notifications')
+  .insert({
+    recipient_id: data.recipientId,
+    notification_type: data.notificationType,
+    title: data.title,
+    message: data.message,
+  })
+  .select()
+  .maybeSingle();
   if (result.error) {
     throw new Error('Failed to create notification');
   }

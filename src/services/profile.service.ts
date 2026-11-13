@@ -21,7 +21,17 @@ export class ProfileService {
     cvStoragePath: string;
     showProjectHistory: boolean;
   }): Promise<Profile> {
-    return createProfile(data);
+    return createProfile({
+      id: data.id,
+      full_name: data.fullName,
+      career_id: data.careerId,
+      semester: data.semester,
+      expected_graduation_date: new Date(data.expectedGraduationDate),
+      role: data.role,
+      profile_photo_storage_path: data.profilePhotoStoragePath,
+      cv_storage_path: data.cvStoragePath,
+      show_project_history: data.showProjectHistory,
+    });
   }
 
   async update(id: string, data: Partial<Profile>): Promise<Profile | undefined> {

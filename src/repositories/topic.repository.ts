@@ -1,14 +1,16 @@
 import { db } from '../lib/supabase';
-import { topics } from '../models/topics';
-
 export interface Topic {
   id: number;
   name: string;
 }
 
 export async function getTopics(): Promise<Topic[]> {
-  const result = await db.from('topics').select('*');
-  return result as unknown as Topic[];
+  const { data, error } = await db.from('topics').select('*');
+  if (error) {
+    console.error('Error fetching topics:', error);
+    return [];
+  }
+  return data as Topic[];
 }
 
 export async function getTopicById(id: number): Promise<Topic | undefined> {
@@ -48,6 +50,15 @@ export async function updateTopic(id: number, name: string): Promise<Topic | und
 }
 
 export async function deleteTopic(id: number): Promise<boolean> {
-  const result = await db.from('topics').delete().eq('id', id);
-  return !!result.count;
+  const { data, error } = await db
+    .from('topics')
+    .delete()
+    .eq('id', id)
+    .select()
+    .maybeSingle();
+  if (error) {
+    console.error('Error deleting topic:', error);
+    return false;
+  }
+  return !!data;
 }

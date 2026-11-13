@@ -11,15 +11,24 @@ export interface ProjectUpdate {
 }
 
 export async function getProjectUpdatesByProject(projectId: number): Promise<ProjectUpdate[]> {
-  const result = await db
+  const { data, error } = await db
     .from('project_updates')
     .select('*')
     .eq('project_id', projectId);
-  return result as unknown as ProjectUpdate[];
+  if (error) {
+    console.error('Error fetching project updates:', error);
+    return [];
+  }
+  return data as ProjectUpdate[];
 }
 
-export async function createProjectUpdate(data: Omit<ProjectUpdate, 'createdAt'>): Promise<ProjectUpdate> {
-  const result = await db.from('project_updates').insert(data).select().maybeSingle();
+export async function createProjectUpdate(data: Omit<ProjectUpdate, 'created_at'>): 
+Promise<ProjectUpdate> {
+  const result = await db
+  .from('project_updates')
+  .insert(data)
+  .select()
+  .maybeSingle();
   
   if (result.error) {
     throw new Error('Failed to create project update');
@@ -28,6 +37,15 @@ export async function createProjectUpdate(data: Omit<ProjectUpdate, 'createdAt'>
 }
 
 export async function deleteProjectUpdate(id: number): Promise<boolean> {
-  const result = await db.from('project_updates').delete().eq('id', id);
-  return !!result.count;
+  const { data, error } = await db
+    .from('project_updates')
+    .delete()
+    .eq('id', id)
+    .select()
+    .maybeSingle();
+  if (error) {
+    console.error('Error deleting project update:', error);
+    return false;
+  }
+  return !!data;
 }

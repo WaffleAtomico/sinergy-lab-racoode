@@ -12,11 +12,15 @@ export interface Application {
 }
 
 export async function getApplicationsByVacancy(vacancyId: number): Promise<Application[]> {
-  const result = await db
+  const { data, error } = await db
     .from('applications')
     .select('*')
     .eq('vacancy_id', vacancyId);
-  return result as unknown as Application[];
+  if (error) {
+    console.error('Error fetching applications:', error);
+    return [];
+  }
+  return data as Application[];
 }
 
 export async function getApplicationById(id: number): Promise<Application | undefined> {
@@ -36,7 +40,7 @@ export async function createApplication(data: Omit<Application, "id" | "applied_
   const { data: result, error } = await db.from('applications').insert(data).select().maybeSingle();
   if (error) {
     console.error('Error creating application:', error);
-    return undefined as unknown as Application;
+    throw new Error('Error creating application');
   }
   return result as Application;
 }

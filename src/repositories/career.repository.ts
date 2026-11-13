@@ -1,14 +1,18 @@
 import { db } from '../lib/supabase';
-import { careers } from '../models/careers';
-
 export interface Career {
   id: number;
   name: string;
 }
 
 export async function getCareers(): Promise<Career[]> {
-  const result = await db.from('careers').select('*');
-  return result as unknown as Career[];
+  const { data, error } = await db.from('careers').select('*');
+
+  if (error) {
+    console.error('Error fetching careers:', error);
+    return [];
+  }
+
+  return data as Career[];
 }
 
 export async function getCareerById(id: number): Promise<Career | undefined> {
@@ -47,6 +51,17 @@ export async function updateCareer(id: number, name: string): Promise<Career | u
 }
 
 export async function deleteCareer(id: number): Promise<boolean> {
-  const result = await db.from('careers').delete().eq('id', id);
-  return !!result.count;
+  const { data, error } = await db
+    .from('careers')
+    .delete()
+    .eq('id', id)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    console.error('Error deleting career:', error);
+    return false;
+  }
+
+  return !!data;
 }

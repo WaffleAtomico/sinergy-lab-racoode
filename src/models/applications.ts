@@ -1,4 +1,4 @@
-import { pgTable, bigserial, varchar, text, timestamp, bigint, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, text, timestamp, bigint, uuid } from 'drizzle-orm/pg-core';
 
 export const applications = pgTable('applications', {
   id: uuid('id').primaryKey(),

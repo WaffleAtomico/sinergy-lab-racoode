@@ -1,4 +1,4 @@
-import { projects, Project, NewProject } from '../models/projects';
+import {Project, NewProject } from '../models/projects';
 import { 
   getProjects, 
   getProjectById, 
@@ -27,12 +27,12 @@ export class ProjectService {
     }
   }
 
-  async getByModerationStatus(status: string): Promise<ProjectService[]> {
+  async getByModerationStatus(status: string): Promise<Project[]> {
     const all = await this.getAll(100, 0);
     return all.filter(p => p.moderationStatus === status);
   }
 
-  async create(data: NewProject): Promise<ProjectService> {
+  async create(data: NewProject): Promise<Project> {
     try {
       return await createProject(data);
     } catch (error) {
