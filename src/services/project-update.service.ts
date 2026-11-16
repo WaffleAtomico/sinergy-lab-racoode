@@ -7,7 +7,6 @@ export class ProjectUpdateService {
   }
 
   async create(data: {
-    id: number;
     projectId: number;
     createdBy: string;
     title: string;
@@ -15,7 +14,6 @@ export class ProjectUpdateService {
     updateType: 'progress' | 'final_result';
   }): Promise<ProjectUpdate> {
     return createProjectUpdate({
-      id: data.id,
       project_id: data.projectId,
       created_by: data.createdBy,
       title: data.title,

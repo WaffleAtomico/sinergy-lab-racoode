@@ -22,7 +22,7 @@ export async function getProjectUpdatesByProject(projectId: number): Promise<Pro
   return data as ProjectUpdate[];
 }
 
-export async function createProjectUpdate(data: Omit<ProjectUpdate, 'created_at'>): 
+export async function createProjectUpdate(data: Omit<ProjectUpdate, 'id'|'created_at'>): 
 Promise<ProjectUpdate> {
   const result = await db
   .from('project_updates')
