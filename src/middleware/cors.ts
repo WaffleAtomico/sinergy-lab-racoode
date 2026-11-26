@@ -21,7 +21,7 @@ export function cors(request: NextRequest) {
   }
 
   if (request.method === 'OPTIONS') {
-    return new NextResponse('ok', { status: 204 });
+    return new NextResponse(null, { status: 204 });
   }
 
   return response;
