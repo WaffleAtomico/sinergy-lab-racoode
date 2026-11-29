@@ -12,7 +12,9 @@
     "test:coverage": "vitest run --coverage",
     "sonar:up": "docker compose -f docker-compose.sonarqube.yml up -d sonarqube",
     "sonar:scan": "docker compose -f docker-compose.sonarqube.yml --profile scanner run --rm sonar-scanner",
-    "sonar:down": "docker compose -f docker-compose.sonarqube.yml down"
+    "sonar:down": "docker compose -f docker-compose.sonarqube.yml down",
+    "perf:smoke": "k6 run --summary-export=k6-summary.json tests/performance/smoke.js",
+    "perf:load": "k6 run --summary-export=k6-summary.json tests/performance/load.js"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
