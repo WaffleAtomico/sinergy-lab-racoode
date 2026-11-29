@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ProfileService } from '../../../services/profile.service';
 import type { Profile } from '../../../repositories/profile.repository';
-import { isValidUuid } from '../../../utils/validation';
+import { getAuthContext, forbidden, unauthorized } from '../../../lib/auth';
+import { isInstitutionalEmail, isValidUuid } from '../../../utils/validation';
 import {
   internalServerError,
   invalidBodyResponse,
@@ -12,10 +13,19 @@ const profileService = new ProfileService();
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+
     const { searchParams } = request.nextUrl;
     const id = searchParams.get('id');
 
     if (id) {
+      if (auth.role !== 'admin' && id !== auth.userId) {
+        return forbidden();
+      }
+
       const profile = await profileService.getById(id);
       if (!profile) {
         return NextResponse.json(
@@ -24,6 +34,10 @@ export async function GET(request: NextRequest) {
         );
       }
       return NextResponse.json(profile);
+    }
+
+    if (auth.role !== 'admin') {
+      return forbidden();
     }
 
     const profiles = await profileService.getAll();
@@ -64,7 +78,31 @@ export async function PATCH(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+
+    if (!isInstitutionalEmail(auth.email)) {
+      return NextResponse.json(
+        { message: 'Only @iteso.mx email addresses are allowed' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
+    const targetId = body.id || auth.userId;
+
+    if (targetId !== auth.userId && auth.role !== 'admin') {
+      return forbidden();
+    }
+
+    // A student cannot grant themselves (or anyone else) the admin role.
+    if (auth.role !== 'admin') {
+      body.role = 'student';
+    }
+    body.id = targetId;
+
     const profile = await profileService.create(body);
     return NextResponse.json(profile, { status: 201 });
   } catch (error) {

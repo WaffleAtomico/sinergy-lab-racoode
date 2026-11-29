@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CareerService } from '../../../services/career.service';
+import { getAuthContext, forbidden, unauthorized } from '../../../lib/auth';
 import * as logger from '../../../utils/logger';
 const careerService = new CareerService();
 
@@ -32,6 +33,14 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+    if (auth.role !== 'admin') {
+      return forbidden();
+    }
+
     const body = await request.json();
     const career = await careerService.create(body);
     return NextResponse.json(career, { status: 201 });
