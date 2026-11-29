@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ApplicationService } from '../../../services/application.service';
-import * as logger from '../../../utils/logger';
+import type { Application } from '../../../repositories/application.repository';
+import { isValidPositiveNumber } from '../../../utils/validation';
+import {
+  internalServerError,
+  invalidBodyResponse,
+  invalidIdResponse,
+  readUpdateBody,
+} from '../../../utils/http';
 const applicationService = new ApplicationService();
 
 export async function GET(request: NextRequest) {
@@ -27,11 +34,32 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ message: 'Provide vacancyId or id query parameter' }, { status: 400 });
   } catch (error) {
-    logger.logError('Error fetching applications:', error);
-    return NextResponse.json(
-      { message: 'Internal server error' },
-      { status: 500 }
-    );
+    return internalServerError('Error fetching applications:', error);
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const id = Number(request.nextUrl.searchParams.get('id'));
+    if (!isValidPositiveNumber(id)) {
+      return invalidIdResponse();
+    }
+
+    const data = await readUpdateBody<Application>(request, ['applied_at']);
+    if (!data) {
+      return invalidBodyResponse();
+    }
+
+    const application = await applicationService.update(id, data);
+    if (!application) {
+      return NextResponse.json(
+        { message: 'Application not found' },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json(application);
+  } catch (error) {
+    return internalServerError('Error updating application:', error);
   }
 }
 
@@ -41,10 +69,6 @@ export async function POST(request: NextRequest) {
     const application = await applicationService.create(body);
     return NextResponse.json(application, { status: 201 });
   } catch (error) {
-    logger.logError('Error creating application:', error);
-    return NextResponse.json(
-      { message: 'Internal server error' },
-      { status: 500 }
-    );
+    return internalServerError('Error creating application:', error);
   }
 }

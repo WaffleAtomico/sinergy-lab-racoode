@@ -15,7 +15,7 @@ describe('cors middleware', () => {
 
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
     expect(response.headers.get('Access-Control-Allow-Methods')).toBe(
-      'GET, POST, PUT, DELETE, OPTIONS'
+      'GET, POST, PATCH, PUT, DELETE, OPTIONS'
     );
     expect(response.headers.get('Access-Control-Allow-Headers')).toBe(
       'Content-Type, Authorization, X-Requested-With'

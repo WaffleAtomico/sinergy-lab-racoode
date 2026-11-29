@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ProjectUpdateService } from '../../../services/project-update.service';
-import * as logger from '../../../utils/logger';
+import { isValidPositiveNumber } from '../../../utils/validation';
+import {
+  internalServerError,
+  invalidIdResponse,
+} from '../../../utils/http';
 
 const projectUpdateService = new ProjectUpdateService();
 
@@ -19,11 +23,27 @@ export async function GET(request: NextRequest) {
     const updates = await projectUpdateService.getByProject(Number(projectId));
     return NextResponse.json(updates);
   } catch (error) {
-    logger.logError('Error fetching project updates:', error);
-    return NextResponse.json(
-      { message: 'Internal server error' },
-      { status: 500 }
-    );
+    return internalServerError('Error fetching project updates:', error);
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const id = Number(request.nextUrl.searchParams.get('id'));
+    if (!isValidPositiveNumber(id)) {
+      return invalidIdResponse();
+    }
+
+    const deleted = await projectUpdateService.delete(id);
+    if (!deleted) {
+      return NextResponse.json(
+        { message: 'Project update not found' },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json({ message: 'Project update deleted' });
+  } catch (error) {
+    return internalServerError('Error deleting project update:', error);
   }
 }
 
@@ -33,10 +53,6 @@ export async function POST(request: NextRequest) {
     const update = await projectUpdateService.create(body);
     return NextResponse.json(update, { status: 201 });
   } catch (error) {
-    logger.logError('Error creating project update:', error);
-    return NextResponse.json(
-      { message: 'Internal server error' },
-      { status: 500 }
-    );
+    return internalServerError('Error creating project update:', error);
   }
 }

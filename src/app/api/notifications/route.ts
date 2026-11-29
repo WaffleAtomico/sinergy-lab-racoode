@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { NotificationService } from '../../../services/notification.service';
-import * as logger from '../../../utils/logger';
+import { isValidPositiveNumber } from '../../../utils/validation';
+import {
+  internalServerError,
+  invalidIdResponse,
+} from '../../../utils/http';
 const notificationService = new NotificationService();
 
 export async function GET(request: NextRequest) {
@@ -18,11 +22,46 @@ export async function GET(request: NextRequest) {
     const notifications = await notificationService.getByRecipient(recipientId);
     return NextResponse.json(notifications);
   } catch (error) {
-    logger.logError('Error fetching notifications:', error);
-    return NextResponse.json(
-      { message: 'Internal server error' },
-      { status: 500 }
+    return internalServerError('Error fetching notifications:', error);
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const id = Number(request.nextUrl.searchParams.get('id'));
+    if (!isValidPositiveNumber(id)) {
+      return invalidIdResponse();
+    }
+
+    const body = await request.json().catch(() => null);
+    const readAt =
+      body && typeof body === 'object' && 'readAt' in body
+        ? body.readAt
+        : undefined;
+
+    if (
+      readAt !== undefined &&
+      (typeof readAt !== 'string' || Number.isNaN(Date.parse(readAt)))
+    ) {
+      return NextResponse.json(
+        { message: 'readAt must be a valid ISO date string' },
+        { status: 400 }
+      );
+    }
+
+    const notification = await notificationService.markAsRead(
+      id,
+      readAt ?? new Date().toISOString()
     );
+    if (!notification) {
+      return NextResponse.json(
+        { message: 'Notification not found' },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json(notification);
+  } catch (error) {
+    return internalServerError('Error marking notification as read:', error);
   }
 }
 
@@ -32,10 +71,6 @@ export async function POST(request: NextRequest) {
     const notification = await notificationService.create(body);
     return NextResponse.json(notification, { status: 201 });
   } catch (error) {
-    logger.logError('Error creating notification:', error);
-    return NextResponse.json(
-      { message: 'Internal server error' },
-      { status: 500 }
-    );
+    return internalServerError('Error creating notification:', error);
   }
 }
