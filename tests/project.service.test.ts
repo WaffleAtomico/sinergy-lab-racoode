@@ -23,23 +23,23 @@ const project = {
   title: 'Test Project',
   description: 'Test description',
   objective: 'Test objective',
-  estimatedDurationMonths: 6,
-  createdBy: 'user1',
-  moderationStatus: 'pending',
-  projectStatus: null,
-  reviewedBy: null,
-  reviewedAt: null,
-  rejectionReason: null,
-  createdAt: new Date(),
-  updatedAt: new Date(),
+  estimated_duration_months: 6,
+  created_by: 'user1',
+  moderation_status: 'pending',
+  project_status: null,
+  reviewed_by: null,
+  reviewed_at: null,
+  rejection_reason: null,
+  created_at: new Date(),
+  updated_at: new Date(),
 };
 
 const newProject = {
   title: 'New Project',
   description: 'Desc',
   objective: 'Obj',
-  estimatedDurationMonths: 6,
-  createdBy: 'user1',
+  estimated_duration_months: 6,
+  created_by: 'user1',
 };
 
 describe('ProjectService', () => {
@@ -99,8 +99,8 @@ describe('ProjectService', () => {
 
   describe('getByModerationStatus', () => {
     it('filters projects by moderation status using a large page', async () => {
-      const approved = { ...project, id: 2, moderationStatus: 'approved' };
-      const rejected = { ...project, id: 3, moderationStatus: 'rejected' };
+      const approved = { ...project, id: 2, moderation_status: 'approved' };
+      const rejected = { ...project, id: 3, moderation_status: 'rejected' };
       mocked.getProjects.mockResolvedValue([project, approved, rejected]);
 
       await expect(service.getByModerationStatus('approved')).resolves.toEqual([approved]);

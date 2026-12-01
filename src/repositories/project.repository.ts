@@ -8,9 +8,9 @@ export async function getProjects(limit: number = 10, offset: number = 0): Promi
 }
 
 export async function getProjectById(id: number): Promise<Project | undefined> {
-  const { data, error } = await db.from('projects').select().eq('id', id).single();
-  if (error && error.message !== 'Could not find entry') return undefined;
-  return data;
+  const { data, error } = await db.from('projects').select().eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data ?? undefined;
 }
 
 export async function createProject(data: NewProject): Promise<Project> {
@@ -20,13 +20,13 @@ export async function createProject(data: NewProject): Promise<Project> {
       title: data.title,
       description: data.description,
       objective: data.objective,
-      estimated_duration_months: data.estimatedDurationMonths,
-      created_by: data.createdBy,
+      estimated_duration_months: data.estimated_duration_months,
+      created_by: data.created_by,
       moderation_status: 'pending',
-      project_status: data.projectStatus,
-      reviewed_by: data.reviewedBy,
-      reviewed_at: data.reviewedAt,
-      rejection_reason: data.rejectionReason,
+      project_status: data.project_status,
+      reviewed_by: data.reviewed_by,
+      reviewed_at: data.reviewed_at,
+      rejection_reason: data.rejection_reason,
     })
     .select()
     .single();
@@ -44,13 +44,13 @@ export async function updateProject(
       title: data.title,
       description: data.description,
       objective: data.objective,
-      estimated_duration_months: data.estimatedDurationMonths,
-      created_by: data.createdBy,
-      moderation_status: data.moderationStatus,
-      project_status: data.projectStatus,
-      reviewed_by: data.reviewedBy,
-      reviewed_at: data.reviewedAt,
-      rejection_reason: data.rejectionReason,
+      estimated_duration_months: data.estimated_duration_months,
+      created_by: data.created_by,
+      moderation_status: data.moderation_status,
+      project_status: data.project_status,
+      reviewed_by: data.reviewed_by,
+      reviewed_at: data.reviewed_at,
+      rejection_reason: data.rejection_reason,
     })
     .eq('id', id)
     .select()
