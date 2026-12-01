@@ -1,6 +1,6 @@
-import { pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
+import { pgTable, bigserial, varchar } from 'drizzle-orm/pg-core';
 
 export const topics = pgTable('topics', {
-  id: uuid('id').primaryKey(),
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
   name: varchar('name', { length: 100 }).notNull(),
 });
