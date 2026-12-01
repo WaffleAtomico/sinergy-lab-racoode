@@ -51,7 +51,7 @@ export default function AdminPage() {
     );
   }
 
-  if (!user || user.role !== 'ADMIN') {
+  if (!user || user.role !== 'admin') {
     return (
       <div className="max-w-xl mx-auto px-4 sm:px-6 pt-16 pb-24">
         <div className="p-8 sm:p-10 bg-[#09064a] rounded-3xl border border-rose-500/35 text-center flex flex-col items-center gap-4 shadow-xl">
