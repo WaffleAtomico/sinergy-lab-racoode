@@ -1,12 +1,12 @@
-import { pgTable, varchar, text, timestamp, bigint, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, text, timestamp, bigint, bigserial, uuid } from 'drizzle-orm/pg-core';
 
 export const applications = pgTable('applications', {
-  id: uuid('id').primaryKey(),
-  vacancyId: bigint('vacancy_id', { mode: 'number' }).notNull(),
-  applicantId: uuid('applicant_id').notNull(),
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  vacancy_id: bigint('vacancy_id', { mode: 'number' }).notNull(),
+  applicant_id: uuid('applicant_id').notNull(),
   status: varchar('status', { length: 255 }).notNull().default('pending'),
   message: text('message'),
-  reviewedBy: uuid('reviewed_by'),
-  appliedAt: timestamp('applied_at', { withTimezone: true }).notNull().defaultNow(),
-  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  reviewed_by: uuid('reviewed_by'),
+  applied_at: timestamp('applied_at', { withTimezone: true }).notNull().defaultNow(),
+  reviewed_at: timestamp('reviewed_at', { withTimezone: true }),
 });

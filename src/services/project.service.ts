@@ -29,7 +29,7 @@ export class ProjectService {
 
   async getByModerationStatus(status: string): Promise<Project[]> {
     const all = await this.getAll(100, 0);
-    return all.filter(p => p.moderationStatus === status);
+    return all.filter(p => p.moderation_status === status);
   }
 
   async create(data: NewProject): Promise<Project> {
