@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
     if (!project) {
       return NextResponse.json({ message: 'Project not found' }, { status: 404 });
     }
-    if (auth.role !== 'admin' && project.createdBy !== auth.userId) {
+    if (auth.role !== 'admin' && project.created_by !== auth.userId) {
       return forbidden();
     }
 

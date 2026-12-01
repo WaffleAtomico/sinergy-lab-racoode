@@ -17,7 +17,7 @@ const project = {
   description: 'Description',
   objective: 'Objective',
   estimatedDurationMonths: 6,
-  createdBy: 'student-1',
+  created_by: 'student-1',
   moderationStatus: 'pending',
   projectStatus: null,
   reviewedBy: null,

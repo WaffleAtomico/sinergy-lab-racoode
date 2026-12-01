@@ -27,7 +27,7 @@ export async function PATCH(
     }
 
     const isAdmin = auth.role === 'admin';
-    const isOwner = project.createdBy === auth.userId;
+    const isOwner = project.created_by === auth.userId;
     if (!isAdmin && !isOwner) {
       return forbidden();
     }
