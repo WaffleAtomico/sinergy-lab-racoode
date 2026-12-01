@@ -178,7 +178,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateProfile = async (updates: Partial<UserProfile>) => {
     if (!user) return { ok: false, error: 'No hay sesión activa.' };
 
-    const { email: _ignored, ...dbFields } = updates;
+    const dbFields = { ...updates };
+    delete dbFields.email;
+
     const { error } = await db
       .from('profiles')
       .update({ ...dbFields, updated_at: new Date().toISOString() })

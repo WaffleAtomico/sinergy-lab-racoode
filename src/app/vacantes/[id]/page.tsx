@@ -1,11 +1,13 @@
 'use client';
 
 import React, { Suspense, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Button } from '../../../components/Button';
 import { StatusBadge } from '../../../components/StatusBadge';
-import type { SavedCV } from '../../../app/perfil/page';
+
+interface SavedCV {
+  nombre: string;
+}
 
 const VACANTES_DATA = [
   {
@@ -38,7 +40,6 @@ function DetalleVacanteContent() {
   const [portafolio, setPortafolio] = useState('');
   const [disponibilidad, setDisponibilidad] = useState('6 horas a la semana');
 
-  // Estado para CV de perfil vs CV nuevo
   const [cvPerfil, setCvPerfil] = useState<SavedCV | null>(null);
   const [opcionCV, setOpcionCV] = useState<'perfil' | 'nuevo'>('nuevo');
   const [cvNuevoNombre, setCvNuevoNombre] = useState<string>('');
@@ -46,16 +47,19 @@ function DetalleVacanteContent() {
   const [postulado, setPostulado] = useState(false);
 
   useEffect(() => {
-    const raw = localStorage.getItem('synergylab_profile_cv');
-    if (raw) {
+    queueMicrotask(() => {
+      const raw = localStorage.getItem('synergylab_profile_cv');
+      if (!raw) return;
       try {
         const parsed: SavedCV = JSON.parse(raw);
-        setCvPerfil(parsed);
-        setOpcionCV('perfil');
+        if (parsed?.nombre) {
+          setCvPerfil(parsed);
+          setOpcionCV('perfil');
+        }
       } catch {
         setCvPerfil(null);
       }
-    }
+    });
   }, []);
 
   const handleArchivoNuevo = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -264,12 +268,16 @@ function DetalleVacanteContent() {
                     <span className="text-amber-50/80">
                       No tienes un CV guardado en tu perfil todavía.
                     </span>
-                    <Link
-                      href="/perfil"
-                      className="text-indigo-300 hover:text-amber-50 font-semibold underline"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpcionCV('nuevo');
+                        setErrorCV('');
+                      }}
+                      className="text-indigo-300 hover:text-amber-50 font-semibold underline cursor-pointer"
                     >
-                      Subirlo en Mi Perfil →
-                    </Link>
+                      Adjuntar archivo ahora →
+                    </button>
                   </div>
                 )}
 
