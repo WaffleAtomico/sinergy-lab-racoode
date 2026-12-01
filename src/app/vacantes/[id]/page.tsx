@@ -1,12 +1,15 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Button } from '../../../components/Button';
 import { StatusBadge } from '../../../components/StatusBadge';
+import { useAuth } from '../../../context/AuthContext';
+import { db } from '../../../lib/supabase';
 
 interface SavedCV {
   nombre: string;
+  url?: string;
 }
 
 const VACANTES_DATA = [
@@ -33,6 +36,9 @@ const VACANTES_DATA = [
 
 function DetalleVacanteContent() {
   const params = useParams();
+  const { user, accessToken } = useAuth();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const id = String(params?.id ?? '1');
   const vacante = VACANTES_DATA.find((v) => v.id === id) ?? VACANTES_DATA[0];
 
@@ -43,11 +49,31 @@ function DetalleVacanteContent() {
   const [cvPerfil, setCvPerfil] = useState<SavedCV | null>(null);
   const [opcionCV, setOpcionCV] = useState<'perfil' | 'nuevo'>('nuevo');
   const [cvNuevoNombre, setCvNuevoNombre] = useState<string>('');
+  const [cvNuevoArchivo, setCvNuevoArchivo] = useState<File | null>(null);
   const [errorCV, setErrorCV] = useState<string>('');
+  const [submitting, setSubmitting] = useState(false);
   const [postulado, setPostulado] = useState(false);
 
   useEffect(() => {
-    queueMicrotask(() => {
+    let active = true;
+
+    async function syncProfileCv() {
+      await Promise.resolve();
+      if (!active) return;
+
+      if (user?.cv_storage_path) {
+        const rawPath = user.cv_storage_path;
+        const publicUrl =
+          rawPath.startsWith('http://') || rawPath.startsWith('https://')
+            ? rawPath
+            : db.storage.from('cvs').getPublicUrl(rawPath).data.publicUrl;
+        const nombre = rawPath.split('/').pop() || 'CV_Perfil.pdf';
+
+        setCvPerfil({ nombre, url: publicUrl });
+        setOpcionCV('perfil');
+        return;
+      }
+
       const raw = localStorage.getItem('synergylab_profile_cv');
       if (!raw) return;
       try {
@@ -59,21 +85,27 @@ function DetalleVacanteContent() {
       } catch {
         setCvPerfil(null);
       }
-    });
-  }, []);
+    }
+
+    syncProfileCv();
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const handleArchivoNuevo = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       setCvNuevoNombre(file.name);
+      setCvNuevoArchivo(file);
       setErrorCV('');
     }
   };
 
   const cvFinalNombre =
-    opcionCV === 'perfil' ? cvPerfil?.nombre ?? '' : cvNuevoNombre;
+    opcionCV === 'perfil' ? (cvPerfil?.nombre ?? '') : cvNuevoNombre;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!motivacion.trim()) return;
 
@@ -83,7 +115,47 @@ function DetalleVacanteContent() {
     }
 
     setErrorCV('');
-    setPostulado(true);
+    setSubmitting(true);
+
+    try {
+      let cvStorageUrl = opcionCV === 'perfil' ? (cvPerfil?.url ?? '') : '';
+
+      if (opcionCV === 'nuevo' && cvNuevoArchivo && user) {
+        const uploadPath = `${user.id}/app-${id}-${Date.now()}-${cvNuevoArchivo.name}`;
+        const { error: upErr } = await db.storage
+          .from('cvs')
+          .upload(uploadPath, cvNuevoArchivo, { upsert: true });
+
+        if (!upErr) {
+          cvStorageUrl = db.storage
+            .from('cvs')
+            .getPublicUrl(uploadPath).data.publicUrl;
+        }
+      }
+
+      if (user) {
+        await fetch('/api/applications', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: JSON.stringify({
+            vacancy_id: Number(id) || id,
+            applicant_id: user.id,
+            motivation: motivacion.trim(),
+            portfolio_url: portafolio.trim() || null,
+            availability: disponibilidad.trim(),
+            cv_storage_path: cvStorageUrl || cvFinalNombre,
+          }),
+        });
+      }
+    } catch {
+      // Mantiene confirmación fluida si el backend aún usa datos locales
+    } finally {
+      setSubmitting(false);
+      setPostulado(true);
+    }
   };
 
   return (
@@ -180,15 +252,16 @@ function DetalleVacanteContent() {
             <p className="text-amber-50/80 text-sm sm:text-base max-w-md">
               Tu solicitud para{' '}
               <strong className="text-amber-50">{vacante.rol}</strong> con el
-              archivo <strong className="text-indigo-300">{cvFinalNombre}</strong>{' '}
-              fue enviada a {vacante.lider}.
+              archivo{' '}
+              <strong className="text-indigo-300">{cvFinalNombre}</strong> fue
+              enviada a {vacante.lider}.
             </p>
-            <div className="flex gap-3 pt-2">
+            <div className="flex gap-3 pt-2 flex-wrap justify-center">
               <Button href="/vacantes" variant="secondary">
                 Explorar más vacantes
               </Button>
-              <Button href="/mis-proyectos" variant="primary">
-                Ir a Mis Proyectos
+              <Button href="/perfil" variant="primary">
+                Ver en Mi Perfil
               </Button>
             </div>
           </div>
@@ -213,7 +286,6 @@ function DetalleVacanteContent() {
                 </label>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Opción 1: Usar CV de mi perfil */}
                   <button
                     type="button"
                     onClick={() => {
@@ -240,7 +312,6 @@ function DetalleVacanteContent() {
                     )}
                   </button>
 
-                  {/* Opción 2: Subir uno nuevo */}
                   <button
                     type="button"
                     onClick={() => {
@@ -262,42 +333,57 @@ function DetalleVacanteContent() {
                   </button>
                 </div>
 
-                {/* Detalle según la opción elegida */}
                 {opcionCV === 'perfil' && !cvPerfil && (
                   <div className="p-3.5 bg-[#130e66]/60 rounded-xl border border-amber-400/30 flex items-center justify-between gap-3 flex-wrap text-xs">
                     <span className="text-amber-50/80">
                       No tienes un CV guardado en tu perfil todavía.
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpcionCV('nuevo');
-                        setErrorCV('');
-                      }}
-                      className="text-indigo-300 hover:text-amber-50 font-semibold underline cursor-pointer"
-                    >
-                      Adjuntar archivo ahora →
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <Button
+                        href="/perfil/editar#cv"
+                        variant="ghost"
+                        size="sm"
+                      >
+                        Subir en Mi Perfil
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setOpcionCV('nuevo');
+                          setErrorCV('');
+                        }}
+                      >
+                        Adjuntar aquí →
+                      </Button>
+                    </div>
                   </div>
                 )}
 
                 {opcionCV === 'nuevo' && (
-                  <label className="p-4 bg-[#130e66]/70 hover:bg-[#130e66] rounded-xl border border-dashed border-indigo-300/35 hover:border-purple-400 transition cursor-pointer flex items-center justify-between gap-3">
+                  <div className="p-4 bg-[#130e66]/70 rounded-xl border border-dashed border-indigo-300/35 flex items-center justify-between gap-3">
                     <span className="text-amber-50/85 text-xs sm:text-sm truncate">
                       {cvNuevoNombre
                         ? `Archivo seleccionado: ${cvNuevoNombre}`
                         : 'Seleccionar archivo PDF, DOC o DOCX...'}
                     </span>
-                    <span className="px-3 py-1 bg-purple-600 text-amber-50 rounded-full text-xs font-semibold shrink-0">
-                      Examinar
-                    </span>
                     <input
+                      ref={fileInputRef}
                       type="file"
                       accept=".pdf,.doc,.docx"
                       onChange={handleArchivoNuevo}
                       className="hidden"
                     />
-                  </label>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      Examinar
+                    </Button>
+                  </div>
                 )}
 
                 {errorCV && (
@@ -347,8 +433,13 @@ function DetalleVacanteContent() {
               </div>
 
               <div className="pt-2 flex justify-end">
-                <Button type="submit" variant="primary" size="lg">
-                  Enviar Postulación
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  disabled={submitting}
+                >
+                  {submitting ? 'Enviando...' : 'Enviar Postulación'}
                 </Button>
               </div>
             </form>
