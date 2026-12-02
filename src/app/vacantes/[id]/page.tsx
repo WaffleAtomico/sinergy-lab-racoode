@@ -87,7 +87,7 @@ function DetalleVacanteContent() {
       }
     }
 
-    syncProfileCv();
+    void syncProfileCv();
     return () => {
       active = false;
     };
