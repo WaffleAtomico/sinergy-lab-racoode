@@ -9,7 +9,10 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "sonar:up": "docker compose -f docker-compose.sonarqube.yml up -d sonarqube",
+    "sonar:scan": "docker compose -f docker-compose.sonarqube.yml --profile scanner run --rm sonar-scanner",
+    "sonar:down": "docker compose -f docker-compose.sonarqube.yml down"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
