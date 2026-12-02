@@ -3,7 +3,7 @@ import { pgTable, varchar, smallint, date, boolean, timestamp, text, bigint, uui
 export const profiles = pgTable('profiles', {
   id: uuid('id').primaryKey().notNull(),
   full_name: varchar('full_name', { length: 150 }).notNull(),
-  career_id: bigint('career_id', { mode: 'number' }),
+  career_id: bigint('career_id', { mode: 'number' }).notNull(),
   semester: smallint('semester').notNull(),
   expected_graduation_date: date('expected_graduation_date', { mode: 'date' }),
   role: varchar('role', { length: 255 }).notNull().default('student'),

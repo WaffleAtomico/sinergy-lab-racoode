@@ -46,23 +46,23 @@ const project = {
   title: 'Test Project',
   description: 'Test description',
   objective: 'Test objective',
-  estimatedDurationMonths: 6,
-  createdBy: 'user1',
-  moderationStatus: 'pending',
-  projectStatus: null,
-  reviewedBy: null,
-  reviewedAt: null,
-  rejectionReason: null,
-  createdAt: new Date(),
-  updatedAt: new Date(),
+  estimated_duration_months: 6,
+  created_by: 'user1',
+  moderation_status: 'pending',
+  project_status: null,
+  reviewed_by: null,
+  reviewed_at: null,
+  rejection_reason: null,
+  created_at: new Date(),
+  updated_at: new Date(),
 };
 
 const newProject = {
   title: 'New Project',
   description: 'Desc',
   objective: 'Obj',
-  estimatedDurationMonths: 6,
-  createdBy: 'user1',
+  estimated_duration_months: 6,
+  created_by: 'user1',
 };
 
 describe('project.repository', () => {
@@ -101,14 +101,21 @@ describe('project.repository', () => {
     expect(query.eq).toHaveBeenCalledWith('id', 1);
   });
 
-  it('getProjectById returns undefined for unexpected errors', async () => {
-    const query = createQuery({ data: null, error: { message: 'boom' } });
+  it('getProjectById returns undefined when no row matches', async () => {
+    const query = createQuery({ data: null, error: null });
     mockFrom.mockReturnValue(query);
 
     await expect(getProjectById(1)).resolves.toBeUndefined();
   });
 
-  it('createProject maps camelCase fields and forces pending moderation', async () => {
+  it('getProjectById throws on unexpected errors', async () => {
+    const query = createQuery({ data: null, error: { message: 'boom' } });
+    mockFrom.mockReturnValue(query);
+
+    await expect(getProjectById(1)).rejects.toEqual({ message: 'boom' });
+  });
+
+  it('createProject maps fields to database column names and forces pending moderation', async () => {
     const query = createQuery({ data: { ...project, ...newProject }, error: null });
     mockFrom.mockReturnValue(query);
 
