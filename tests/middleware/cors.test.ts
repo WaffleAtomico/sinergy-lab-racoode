@@ -15,7 +15,7 @@ describe('cors middleware', () => {
 
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
     expect(response.headers.get('Access-Control-Allow-Methods')).toBe(
-      'GET, POST, PUT, DELETE, OPTIONS'
+      'GET, POST, PATCH, PUT, DELETE, OPTIONS'
     );
     expect(response.headers.get('Access-Control-Allow-Headers')).toBe(
       'Content-Type, Authorization, X-Requested-With'
@@ -23,10 +23,11 @@ describe('cors middleware', () => {
     expect(response.headers.get('Access-Control-Max-Age')).toBe('86400');
   });
 
-  it('falls back to localhost when the request has no origin', () => {
+  it('does not set CORS headers when the request has no origin', () => {
     const response = cors(requestWith({}));
 
-    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:3000');
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(response.headers.get('Vary')).toBe('Origin');
   });
 
   it('does not set CORS headers for a non-whitelisted origin', () => {

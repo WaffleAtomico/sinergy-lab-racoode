@@ -6,45 +6,13 @@ import {
   updateSkill,
   deleteSkill,
 } from '../../src/repositories/skill.repository';
+import { createQuery, silenceConsoleError } from '../helpers/supabase-query';
 
 const { mockFrom } = vi.hoisted(() => ({ mockFrom: vi.fn() }));
 
 vi.mock('../../src/lib/supabase', () => ({
   db: { from: mockFrom },
 }));
-
-interface QueryResult {
-  data: unknown;
-  error: unknown;
-}
-
-/**
- * Minimal chainable Supabase query mock. The returned query is thenable so
- * `await db.from(...).select()` resolves to the configured result, and every
- * builder method returns the same object to allow arbitrary chaining.
- */
-function createQuery(result: QueryResult) {
-  const query: Record<string, unknown> = {};
-
-  const chain = () => query;
-
-  query.select = vi.fn(chain);
-  query.insert = vi.fn(chain);
-  query.update = vi.fn(chain);
-  query.delete = vi.fn(chain);
-  query.eq = vi.fn(chain);
-  query.range = vi.fn(chain);
-  query.maybeSingle = vi.fn(() => Promise.resolve(result));
-  query.single = vi.fn(() => Promise.resolve(result));
-  query.then = (
-    resolve: (value: QueryResult) => unknown,
-    reject?: (reason: unknown) => unknown
-  ) => Promise.resolve(result).then(resolve, reject);
-
-  return query as Record<string, ReturnType<typeof vi.fn>> & {
-    then: (resolve: (value: QueryResult) => unknown, reject?: (reason: unknown) => unknown) => Promise<unknown>;
-  };
-}
 
 describe('skill.repository', () => {
   beforeEach(() => {
@@ -64,7 +32,7 @@ describe('skill.repository', () => {
   it('getSkills returns an empty array on error', async () => {
     const query = createQuery({ data: null, error: { message: 'boom' } });
     mockFrom.mockReturnValue(query);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errorSpy = silenceConsoleError();
 
     await expect(getSkills()).resolves.toEqual([]);
     expect(errorSpy).toHaveBeenCalled();
@@ -85,7 +53,7 @@ describe('skill.repository', () => {
   it('getSkillById returns undefined on error', async () => {
     const query = createQuery({ data: null, error: { message: 'boom' } });
     mockFrom.mockReturnValue(query);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errorSpy = silenceConsoleError();
 
     await expect(getSkillById(2)).resolves.toBeUndefined();
 
@@ -104,7 +72,7 @@ describe('skill.repository', () => {
   it('createSkill throws a friendly error when the insert fails', async () => {
     const query = createQuery({ data: null, error: { message: 'duplicate' } });
     mockFrom.mockReturnValue(query);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errorSpy = silenceConsoleError();
 
     await expect(createSkill('Testing')).rejects.toThrow('Error creating skill');
 
@@ -124,7 +92,7 @@ describe('skill.repository', () => {
   it('updateSkill returns undefined on error', async () => {
     const query = createQuery({ data: null, error: { message: 'boom' } });
     mockFrom.mockReturnValue(query);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errorSpy = silenceConsoleError();
 
     await expect(updateSkill(3, 'Vitest')).resolves.toBeUndefined();
 
@@ -148,7 +116,7 @@ describe('skill.repository', () => {
   it('deleteSkill returns false on error', async () => {
     const query = createQuery({ data: null, error: { message: 'boom' } });
     mockFrom.mockReturnValue(query);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errorSpy = silenceConsoleError();
 
     await expect(deleteSkill(3)).resolves.toBe(false);
 

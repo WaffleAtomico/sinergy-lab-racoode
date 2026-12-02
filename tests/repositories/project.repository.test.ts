@@ -6,40 +6,13 @@ import {
   updateProject,
   deleteProject,
 } from '../../src/repositories/project.repository';
+import { createQuery } from '../helpers/supabase-query';
 
 const { mockFrom } = vi.hoisted(() => ({ mockFrom: vi.fn() }));
 
 vi.mock('../../src/lib/supabase', () => ({
   db: { from: mockFrom },
 }));
-
-interface QueryResult {
-  data: unknown;
-  error: unknown;
-}
-
-function createQuery(result: QueryResult) {
-  const query: Record<string, unknown> = {};
-
-  const chain = () => query;
-
-  query.select = vi.fn(chain);
-  query.insert = vi.fn(chain);
-  query.update = vi.fn(chain);
-  query.delete = vi.fn(chain);
-  query.eq = vi.fn(chain);
-  query.range = vi.fn(chain);
-  query.maybeSingle = vi.fn(() => Promise.resolve(result));
-  query.single = vi.fn(() => Promise.resolve(result));
-  query.then = (
-    resolve: (value: QueryResult) => unknown,
-    reject?: (reason: unknown) => unknown
-  ) => Promise.resolve(result).then(resolve, reject);
-
-  return query as Record<string, ReturnType<typeof vi.fn>> & {
-    then: (resolve: (value: QueryResult) => unknown, reject?: (reason: unknown) => unknown) => Promise<unknown>;
-  };
-}
 
 const project = {
   id: 1,
