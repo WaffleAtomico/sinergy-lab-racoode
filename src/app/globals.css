@@ -1,26 +1,41 @@
+@import url('https://fonts.googleapis.com/css2?family=Electrolize&family=Inter:wght@400;500;600;700&family=Jost:wght@400;500;600;700&family=Lalezar&display=swap');
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --font-display: "Lalezar", system-ui, sans-serif;
+  --font-heading: "Jost", sans-serif;
+  --font-sans: "Inter", sans-serif;
+  --font-tech: "Electrolize", sans-serif;
+
+  --color-navy-950: #020024;
+  --color-navy-900: #050236;
+  --color-navy-800: #09064a;
+  --color-navy-700: #130e66;
+  --color-accent-purple: #9333ea;
+  --color-accent-lilac: #9fa1ff;
+  --color-cream-50: #fffbeb;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html,
+  body {
+    background-color: var(--color-navy-950);
+    color: var(--color-cream-50);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Utilidad para carrusel táctil limpio en móviles */
+@layer utilities {
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
