@@ -190,7 +190,7 @@ export default function HomePage() {
       }
     }
 
-    loadFeaturedData();
+    void loadFeaturedData();
     return () => {
       active = false;
     };

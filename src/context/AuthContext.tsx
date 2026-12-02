@@ -18,6 +18,7 @@ export interface UserProfile {
   show_project_history: boolean;
 }
 
+
 interface RegisterInput {
   email: string;
   password: string;
@@ -84,13 +85,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
-    db.auth.getSession().then(async ({ data: { session } }) => {
+    db.auth.getSession()
+    .then(async ({ data: { session } }) => {
       if (!mounted) return;
       if (session?.user) {
         setAccessToken(session.access_token);
         await loadUserProfile(session.user.id, session.user.email ?? '');
       }
       setIsLoading(false);
+    })
+    .catch((err) => {
+      console.error('Error obteniendo sesión:', err);
+      if (mounted) {
+        setIsLoading(false);
+      }
     });
 
     const {
@@ -152,11 +160,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         id: data.user.id,
-        full_name: input.full_name.trim(),
-        career_id: Number(input.career_id),
+        fullName: input.full_name.trim(),
+        careerId: Number(input.career_id),
         semester: Number(input.semester),
         role: 'student',
-        show_project_history: true,
+        showProjectHistory: true,
       }),
     });
 

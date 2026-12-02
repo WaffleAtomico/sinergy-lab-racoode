@@ -74,10 +74,11 @@ export default function NuevoProyectoPage() {
         className="p-6 sm:p-8 bg-[#09064a] rounded-3xl border border-indigo-300/25 flex flex-col gap-6 shadow-lg"
       >
         <div className="flex flex-col gap-2">
-          <label className="text-amber-50 text-sm font-semibold">
+          <label htmlFor="project-title" className="text-amber-50 text-sm font-semibold">
             Nombre del Proyecto *
           </label>
           <input
+            id="project-title"
             type="text"
             required
             value={titulo}
@@ -89,10 +90,11 @@ export default function NuevoProyectoPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div className="flex flex-col gap-2">
-            <label className="text-amber-50 text-sm font-semibold">
+            <label htmlFor="project-area" className="text-amber-50 text-sm font-semibold">
               Área Principal
             </label>
             <select
+              id="project-area"
               value={area}
               onChange={(e) => setArea(e.target.value)}
               className="w-full px-4 py-3 bg-[#130e66] rounded-xl border border-indigo-300/25 text-amber-50 text-sm focus:outline-none focus:border-purple-500 transition"
@@ -106,10 +108,11 @@ export default function NuevoProyectoPage() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-amber-50 text-sm font-semibold">
+            <label htmlFor="project-vacancies" className="text-amber-50 text-sm font-semibold">
               Vacantes Estimadas
             </label>
             <input
+              id="project-vacancies"
               type="number"
               min={0}
               max={20}
@@ -121,10 +124,11 @@ export default function NuevoProyectoPage() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="text-amber-50 text-sm font-semibold">
+          <label htmlFor="project-description" className="text-amber-50 text-sm font-semibold">
             Descripción General *
           </label>
           <textarea
+            id="project-description"
             required
             rows={4}
             value={descripcion}
@@ -135,10 +139,11 @@ export default function NuevoProyectoPage() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="text-amber-50 text-sm font-semibold">
+          <label htmlFor="project-objectives" className="text-amber-50 text-sm font-semibold">
             Objetivos y Entregables
           </label>
           <textarea
+            id="project-objectives"
             rows={3}
             value={objetivos}
             onChange={(e) => setObjetivos(e.target.value)}
@@ -148,10 +153,11 @@ export default function NuevoProyectoPage() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="text-amber-50 text-sm font-semibold">
+          <label htmlFor="project-tags" className="text-amber-50 text-sm font-semibold">
             Tecnologías / Etiquetas (separadas por coma)
           </label>
           <input
+            id="project-tags"
             type="text"
             value={tagsTexto}
             onChange={(e) => setTagsTexto(e.target.value)}
