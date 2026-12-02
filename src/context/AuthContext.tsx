@@ -85,13 +85,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
-    db.auth.getSession().then(async ({ data: { session } }) => {
+    db.auth.getSession()
+    .then(async ({ data: { session } }) => {
       if (!mounted) return;
       if (session?.user) {
         setAccessToken(session.access_token);
         await loadUserProfile(session.user.id, session.user.email ?? '');
       }
       setIsLoading(false);
+    })
+    .catch((err) => {
+      console.error('Error obteniendo sesión:', err);
+      if (mounted) {
+        setIsLoading(false);
+      }
     });
 
     const {

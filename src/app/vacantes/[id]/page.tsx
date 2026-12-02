@@ -281,9 +281,9 @@ function DetalleVacanteContent() {
             <form onSubmit={handleSubmit} className="flex flex-col gap-5">
               {/* SELECCIÓN DE CV */}
               <div className="flex flex-col gap-3">
-                <label className="text-amber-50 text-sm font-semibold">
+                <span className="text-amber-50 text-sm font-semibold">
                   Currículum (CV) *
-                </label>
+                </span>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
@@ -392,10 +392,14 @@ function DetalleVacanteContent() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <label className="text-amber-50 text-sm font-semibold">
+                <label
+                  htmlFor="vacancy-motivation"
+                  className="text-amber-50 text-sm font-semibold"
+                >
                   ¿Por qué te interesa unirte? *
                 </label>
                 <textarea
+                  id="vacancy-motivation"
                   required
                   rows={4}
                   value={motivacion}
@@ -407,10 +411,14 @@ function DetalleVacanteContent() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div className="flex flex-col gap-2">
-                  <label className="text-amber-50 text-sm font-semibold">
+                  <label
+                    htmlFor="vacancy-portfolio"
+                    className="text-amber-50 text-sm font-semibold"
+                  >
                     Enlace a GitHub / Portafolio / LinkedIn
                   </label>
                   <input
+                    id="vacancy-portfolio"
                     type="url"
                     value={portafolio}
                     onChange={(e) => setPortafolio(e.target.value)}
@@ -420,10 +428,14 @@ function DetalleVacanteContent() {
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label className="text-amber-50 text-sm font-semibold">
+                  <label
+                    htmlFor="vacancy-availability"
+                    className="text-amber-50 text-sm font-semibold"
+                  >
                     Disponibilidad Semanal
                   </label>
                   <input
+                    id="vacancy-availability"
                     type="text"
                     value={disponibilidad}
                     onChange={(e) => setDisponibilidad(e.target.value)}
