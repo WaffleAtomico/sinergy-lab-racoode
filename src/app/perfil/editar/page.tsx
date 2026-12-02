@@ -96,7 +96,7 @@ export default function EditarPerfilPage() {
       }
     }
 
-    initForm();
+    void initForm();
     return () => {
       active = false;
     };
@@ -273,11 +273,15 @@ export default function EditarPerfilPage() {
           </div>
 
           <div className="flex-1 flex flex-col gap-2 w-full">
-            <label className="text-amber-50 text-sm font-semibold">
+            <label
+              htmlFor="avatarPath"
+              className="text-amber-50 text-sm font-semibold"
+            >
               Foto de perfil / Avatar
             </label>
             <div className="flex flex-col sm:flex-row gap-3">
               <input
+                id="avatarPath"
                 type="url"
                 value={avatarPath}
                 onChange={(e) => setAvatarPath(e.target.value)}
@@ -387,21 +391,18 @@ export default function EditarPerfilPage() {
 
         {/* SKILLS */}
         <div id="skills" className="flex flex-col gap-3">
-          <label className="text-amber-50 text-sm font-semibold">
+          <label
+            htmlFor="skillInput"
+            className="text-amber-50 text-sm font-semibold"
+          >
             Skills y tecnologías
           </label>
 
           <div className="flex gap-2">
             <input
+              id="skillInput"
               type="text"
               value={skillInput}
-              onChange={(e) => setSkillInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddSkill(skillInput);
-                }
-              }}
               placeholder="Ej. React, Python, Figma, Análisis de Datos..."
               className="flex-1 px-4 py-2.5 rounded-xl bg-[#130e66] border border-indigo-300/25 text-amber-50 text-sm focus:outline-none focus:border-purple-500"
             />

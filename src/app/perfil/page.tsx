@@ -215,7 +215,7 @@ export default function PerfilPage() {
       }
     }
 
-    loadProfileData();
+    void loadProfileData();
     return () => {
       active = false;
     };
