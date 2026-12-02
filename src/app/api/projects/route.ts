@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ProjectService } from '../../../services/project.service';
 import type { NewProject } from '../../../models/projects';
+import { getAuthContext, unauthorized } from '../../../lib/auth';
 import { isValidPositiveNumber } from '../../../utils/validation';
 import {
   internalServerError,
@@ -75,6 +76,11 @@ export async function DELETE(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+
     const body = await request.json();
 
     // Basic validation since Zod is not installed
@@ -83,6 +89,15 @@ export async function POST(request: NextRequest) {
         { message: 'Missing required fields' },
         { status: 400 }
       );
+    }
+
+    // Ownership and moderation fields always come from the verified session.
+    body.createdBy = auth.userId;
+    if (auth.role !== 'admin') {
+      delete body.moderationStatus;
+      delete body.reviewedBy;
+      delete body.reviewedAt;
+      delete body.rejectionReason;
     }
 
     const project = await projectService.create(body);

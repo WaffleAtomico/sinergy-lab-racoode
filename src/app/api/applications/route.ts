@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ApplicationService } from '../../../services/application.service';
 import type { Application } from '../../../repositories/application.repository';
+import { getAuthContext, unauthorized } from '../../../lib/auth';
 import { isValidPositiveNumber } from '../../../utils/validation';
 import {
   internalServerError,
@@ -65,7 +66,14 @@ export async function PATCH(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+
     const body = await request.json();
+    // Applications are always created on behalf of the authenticated user.
+    body.applicantId = auth.userId;
     const application = await applicationService.create(body);
     return NextResponse.json(application, { status: 201 });
   } catch (error) {

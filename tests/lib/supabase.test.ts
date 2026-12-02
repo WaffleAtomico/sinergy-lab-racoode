@@ -43,7 +43,7 @@ describe('supabase client', () => {
       'Supabase URL is missing from environment variables'
     );
     expect(warnSpy).toHaveBeenCalledWith(
-      'Supabase Anon Key is missing from environment variables'
+      'Supabase publishable key is missing from environment variables'
     );
     expect(mockCreateClient).toHaveBeenCalledWith('', '');
   });

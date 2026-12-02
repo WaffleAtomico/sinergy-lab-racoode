@@ -1,6 +1,27 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Authentication
+
+Auth is handled by Supabase Auth (email + password). The app only verifies sessions; it does not store passwords.
+
+1. Copy `.template.env` to `.env` and fill both the server and `NEXT_PUBLIC_*` Supabase values.
+2. Run `BD_scripts/auth_iteso_email_domain.sql` in the Supabase SQL editor and enable it in **Authentication → Hooks → Before user created**. Only `@iteso.mx` accounts can sign up.
+3. Sign up / sign in from the client:
+
+```ts
+import { createClient } from '@/src/lib/supabase/client';
+
+const supabase = createClient();
+await supabase.auth.signUp({ email, password });
+await supabase.auth.signInWithPassword({ email, password });
+```
+
+The session is stored in cookies by `@supabase/ssr`. `src/proxy.ts` refreshes it on every `/api/*` request, and protected route handlers verify the JWT with `supabase.auth.getClaims()` before trusting it.
+
+`GET /api/auth/me` returns the authenticated user and their profile. Roles live in `profiles.role` (`student` or `admin`); promote an admin directly in the database.
+
 ## Getting Started
+
 
 First, run the development server:
 
