@@ -32,7 +32,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(vacancy);
     }
 
-    return NextResponse.json({ message: 'Provide projectId or id query parameter' }, { status: 400 });
+    const allVacancies = await vacancyService.getAll();
+    return NextResponse.json(allVacancies);
   } catch (error) {
     return internalServerError('Error fetching vacancies:', error);
   }

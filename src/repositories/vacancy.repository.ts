@@ -26,7 +26,17 @@ export async function getVacanciesByProject(project_id: number): Promise<Vacancy
   }
   return data as Vacancy[];
 }
-
+export async function getAllVacancies(): Promise<Vacancy[]> {
+  const { data, error } = await db
+    .from('vacancies')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) {
+    console.error('Error fetching all vacancies:', error);
+    return [];
+  }
+  return data as Vacancy[];
+}
 export async function getVacancyById(id: number): Promise<Vacancy | undefined> {
   const result = await db
     .from('vacancies')

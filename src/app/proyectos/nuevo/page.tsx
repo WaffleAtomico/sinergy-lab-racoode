@@ -2,21 +2,64 @@
 
 import React, { useState } from 'react';
 import { Button } from '../../../components/Button';
+import { useAuth } from '../../../context/AuthContext';
 
 export default function NuevoProyectoPage() {
+  const { user, accessToken } = useAuth();
   const [titulo, setTitulo] = useState('');
-  const [area, setArea] = useState('Desarrollo de Software');
+  const [duracionMeses, setDuracionMeses] = useState('6');
   const [descripcion, setDescripcion] = useState('');
   const [objetivos, setObjetivos] = useState('');
-  const [tagsTexto, setTagsTexto] = useState('');
-  const [vacantesEstimadas, setVacantesEstimadas] = useState('2');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [enviado, setEnviado] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!titulo.trim() || !descripcion.trim()) return;
-    // Aquí conectarás tu POST a /api/proyectos
-    setEnviado(true);
+    setErrorMsg(null);
+
+    if (!titulo.trim() || !descripcion.trim() || !objetivos.trim()) {
+      setErrorMsg('Completa el título, la descripción y los objetivos del proyecto.');
+      return;
+    }
+
+    if (!user?.id || !accessToken) {
+      setErrorMsg('Debes iniciar sesión para proponer un proyecto.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          title: titulo.trim(),
+          description: descripcion.trim(),
+          objective: objetivos.trim(),
+          estimated_duration_months: Number(duracionMeses) || 6,
+          created_by: user.id,
+          moderation_status: 'pending',
+        }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.message || 'No se pudo guardar el proyecto.');
+      }
+
+      window.dispatchEvent(new Event('notifications-updated'));
+      setEnviado(true);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Error al enviar la propuesta.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (enviado) {
@@ -41,7 +84,7 @@ export default function NuevoProyectoPage() {
                 setTitulo('');
                 setDescripcion('');
                 setObjetivos('');
-                setTagsTexto('');
+                setDuracionMeses('6');
                 setEnviado(false);
               }}
               variant="secondary"
@@ -69,55 +112,47 @@ export default function NuevoProyectoPage() {
         </p>
       </div>
 
+      {errorMsg && (
+        <div
+          role="alert"
+          className="p-4 rounded-2xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-sm"
+        >
+          {errorMsg}
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
         className="p-6 sm:p-8 bg-[#09064a] rounded-3xl border border-indigo-300/25 flex flex-col gap-6 shadow-lg"
       >
-        <div className="flex flex-col gap-2">
-          <label htmlFor="project-title" className="text-amber-50 text-sm font-semibold">
-            Nombre del Proyecto *
-          </label>
-          <input
-            id="project-title"
-            type="text"
-            required
-            value={titulo}
-            onChange={(e) => setTitulo(e.target.value)}
-            placeholder="Ej. BioCampus: Monitor Sensorial de Microclimas"
-            className="w-full px-4 py-3 bg-[#130e66] rounded-xl border border-indigo-300/25 text-amber-50 placeholder:text-amber-50/45 text-sm focus:outline-none focus:border-purple-500 transition"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div className="flex flex-col gap-2">
-            <label htmlFor="project-area" className="text-amber-50 text-sm font-semibold">
-              Área Principal
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          <div className="sm:col-span-2 flex flex-col gap-2">
+            <label htmlFor="project-title" className="text-amber-50 text-sm font-semibold">
+              Nombre del Proyecto *
             </label>
-            <select
-              id="project-area"
-              value={area}
-              onChange={(e) => setArea(e.target.value)}
-              className="w-full px-4 py-3 bg-[#130e66] rounded-xl border border-indigo-300/25 text-amber-50 text-sm focus:outline-none focus:border-purple-500 transition"
-            >
-              <option value="Desarrollo de Software">Desarrollo de Software</option>
-              <option value="Hardware / IoT">Hardware / IoT</option>
-              <option value="Diseño UI/UX">Diseño UI/UX</option>
-              <option value="Datos / IA">Datos / IA</option>
-              <option value="Sustentabilidad">Sustentabilidad</option>
-            </select>
+            <input
+              id="project-title"
+              type="text"
+              required
+              value={titulo}
+              onChange={(e) => setTitulo(e.target.value)}
+              placeholder="Ej. BioCampus: Monitor Sensorial de Microclimas"
+              className="w-full px-4 py-3 bg-[#130e66] rounded-xl border border-indigo-300/25 text-amber-50 placeholder:text-amber-50/45 text-sm focus:outline-none focus:border-purple-500 transition"
+            />
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="project-vacancies" className="text-amber-50 text-sm font-semibold">
-              Vacantes Estimadas
+            <label htmlFor="project-duration" className="text-amber-50 text-sm font-semibold">
+              Duración Estimada (meses) *
             </label>
             <input
-              id="project-vacancies"
+              id="project-duration"
               type="number"
-              min={0}
-              max={20}
-              value={vacantesEstimadas}
-              onChange={(e) => setVacantesEstimadas(e.target.value)}
+              min={1}
+              max={36}
+              required
+              value={duracionMeses}
+              onChange={(e) => setDuracionMeses(e.target.value)}
               className="w-full px-4 py-3 bg-[#130e66] rounded-xl border border-indigo-300/25 text-amber-50 text-sm focus:outline-none focus:border-purple-500 transition"
             />
           </div>
@@ -140,29 +175,16 @@ export default function NuevoProyectoPage() {
 
         <div className="flex flex-col gap-2">
           <label htmlFor="project-objectives" className="text-amber-50 text-sm font-semibold">
-            Objetivos y Entregables
+            Objetivos y Entregables *
           </label>
           <textarea
             id="project-objectives"
+            required
             rows={3}
             value={objetivos}
             onChange={(e) => setObjetivos(e.target.value)}
-            placeholder="Ej. Prototipo funcional en 8 semanas, dashboard web y documentación técnica."
+            placeholder="Ej. Prototipo funcional en 6 meses, dashboard web y documentación técnica."
             className="w-full px-4 py-3 bg-[#130e66] rounded-xl border border-indigo-300/25 text-amber-50 placeholder:text-amber-50/45 text-sm focus:outline-none focus:border-purple-500 transition resize-none"
-          />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label htmlFor="project-tags" className="text-amber-50 text-sm font-semibold">
-            Tecnologías / Etiquetas (separadas por coma)
-          </label>
-          <input
-            id="project-tags"
-            type="text"
-            value={tagsTexto}
-            onChange={(e) => setTagsTexto(e.target.value)}
-            placeholder="Ej. React, TypeScript, IoT, Figma"
-            className="w-full px-4 py-3 bg-[#130e66] rounded-xl border border-indigo-300/25 text-amber-50 placeholder:text-amber-50/45 text-sm focus:outline-none focus:border-purple-500 transition"
           />
         </div>
 
@@ -170,8 +192,8 @@ export default function NuevoProyectoPage() {
           <Button href="/proyectos" variant="secondary">
             Cancelar
           </Button>
-          <Button type="submit" variant="primary">
-            Enviar Propuesta
+          <Button type="submit" variant="primary" disabled={submitting}>
+            {submitting ? 'Enviando propuesta...' : 'Enviar Propuesta'}
           </Button>
         </div>
       </form>

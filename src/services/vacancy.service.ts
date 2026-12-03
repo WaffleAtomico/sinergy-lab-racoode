@@ -1,7 +1,18 @@
 import { Vacancy } from '../repositories/vacancy.repository';
-import { getVacanciesByProject, getVacancyById, createVacancy, updateVacancy, deleteVacancy } from '../repositories/vacancy.repository';
+import {
+  getAllVacancies,
+  getVacanciesByProject,
+  getVacancyById,
+  createVacancy,
+  updateVacancy,
+  deleteVacancy,
+} from '../repositories/vacancy.repository';
 
 export class VacancyService {
+  async getAll(): Promise<Vacancy[]> {
+    return getAllVacancies();
+  }
+
   async getByProject(projectId: number): Promise<Vacancy[]> {
     return getVacanciesByProject(projectId);
   }
@@ -11,28 +22,28 @@ export class VacancyService {
   }
 
   async create(data: {
-  projectId: number;
-  careerId: number;
-  title: string;
-  description: string;
-  positionsTotal: number;
-  hoursPerWeek: number;
-  collaborationType: 'volunteer' | 'paid';
-  isUrgent: boolean;
-  status: 'open' | 'closed';
-}): Promise<Vacancy> {
-  return createVacancy({
-    project_id: data.projectId,
-    career_id: data.careerId,
-    title: data.title,
-    description: data.description,
-    positions_total: data.positionsTotal,
-    hours_per_week: data.hoursPerWeek,
-    collaboration_type: data.collaborationType,
-    is_urgent: data.isUrgent,
-    status: data.status,
-  });
-}
+    projectId: number;
+    careerId?: number | null;
+    title: string;
+    description: string;
+    positionsTotal?: number;
+    hoursPerWeek?: number;
+    collaborationType?: 'volunteer' | 'paid';
+    isUrgent?: boolean;
+    status?: 'open' | 'closed';
+  }): Promise<Vacancy> {
+    return createVacancy({
+      project_id: Number(data.projectId),
+      ...(data.careerId ? { career_id: Number(data.careerId) } : {}),
+      title: data.title,
+      description: data.description,
+      positions_total: Number(data.positionsTotal) || 1,
+      hours_per_week: Number(data.hoursPerWeek) || 6,
+      collaboration_type: data.collaborationType || 'volunteer',
+      is_urgent: Boolean(data.isUrgent),
+      status: data.status || 'open',
+    });
+  }
 
   async update(id: number, data: Partial<Vacancy>): Promise<Vacancy | undefined> {
     return updateVacancy(id, data);
