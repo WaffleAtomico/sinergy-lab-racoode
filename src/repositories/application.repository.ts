@@ -23,6 +23,18 @@ export async function getApplicationsByVacancy(vacancyId: number): Promise<Appli
   return data as Application[];
 }
 
+export async function getApplicationsByApplicant(applicantId: string): Promise<Application[]> {
+  const { data, error } = await db
+    .from('applications')
+    .select('*')
+    .eq('applicant_id', applicantId);
+  if (error) {
+    console.error('Error fetching applications by applicant:', error);
+    return [];
+  }
+  return data as Application[];
+}
+
 export async function getApplicationById(id: number): Promise<Application | undefined> {
   const result = await db
     .from('applications')

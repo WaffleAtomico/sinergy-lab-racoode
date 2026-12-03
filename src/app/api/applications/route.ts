@@ -15,9 +15,14 @@ export async function GET(request: NextRequest) {
     const { searchParams } = request.nextUrl;
     const vacancyId = searchParams.get('vacancyId');
     const id = searchParams.get('id');
+    const applicantId = searchParams.get('applicant_id') || searchParams.get('applicantId');
 
     if (vacancyId) {
       const applications = await applicationService.getByVacancy(Number(vacancyId));
+      return NextResponse.json(applications);
+    }
+    if (applicantId) {
+      const applications = await applicationService.getByApplicant(applicantId);
       return NextResponse.json(applications);
     }
 
