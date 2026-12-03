@@ -35,6 +35,7 @@ export default function RegistroPage() {
   const [careers, setCareers] = useState<CareerOption[]>(CARRERAS_FALLBACK);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoading && user) {
@@ -73,6 +74,7 @@ export default function RegistroPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
+    setSuccessMsg(null);
 
     if (!fullName.trim()) {
       setErrorMsg('Por favor ingresa tu nombre completo.');
@@ -111,6 +113,13 @@ export default function RegistroPage() {
       return;
     }
 
+    if (result.needsEmailConfirmation) {
+      setSuccessMsg(
+        'Revisa tu correo electrónico para confirmar tu cuenta antes de iniciar sesión.'
+      );
+      return;
+    }
+
     router.push('/perfil');
   }
 
@@ -137,12 +146,12 @@ export default function RegistroPage() {
           </p>
         </div>
 
-        {errorMsg && (
+        {successMsg && (
           <div
-            role="alert"
-            className="p-4 rounded-2xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-sm"
+            role="status"
+            className="p-4 rounded-2xl bg-green-500/15 border border-green-400/40 text-green-200 text-sm"
           >
-            {errorMsg}
+            {successMsg}
           </div>
         )}
 

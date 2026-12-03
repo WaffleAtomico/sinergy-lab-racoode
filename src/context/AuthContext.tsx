@@ -1,7 +1,10 @@
+
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { db } from '../lib/supabase';
+import { createClient } from '../lib/supabase/client';
+
+const db = createClient();
 
 export type UserRole = 'student' | 'admin';
 
@@ -17,7 +20,6 @@ export interface UserProfile {
   cv_storage_path?: string | null;
   show_project_history: boolean;
 }
-
 
 interface RegisterInput {
   email: string;
@@ -35,7 +37,11 @@ interface AuthContextType {
     email: string,
     password: string
   ) => Promise<{ ok: boolean; error?: string; role?: UserRole }>;
-  register: (data: RegisterInput) => Promise<{ ok: boolean; error?: string }>;
+  register: (data: RegisterInput) => Promise<{
+    ok: boolean;
+    error?: string;
+    needsEmailConfirmation?: boolean;
+  }>;
   updateProfile: (
     updates: Partial<UserProfile>
   ) => Promise<{ ok: boolean; error?: string }>;
@@ -69,37 +75,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error('Error cargando perfil:', err);
     }
 
-    const fallback: UserProfile = {
-      id: userId,
-      email,
-      full_name: email.split('@')[0],
-      career_id: 1,
-      semester: 1,
-      role: 'student',
-      show_project_history: true,
-    };
-    setUser(fallback);
-    return fallback;
+    setUser(null);
+    return null;
   };
 
   useEffect(() => {
     let mounted = true;
 
     db.auth.getSession()
-    .then(async ({ data: { session } }) => {
-      if (!mounted) return;
-      if (session?.user) {
-        setAccessToken(session.access_token);
-        await loadUserProfile(session.user.id, session.user.email ?? '');
-      }
-      setIsLoading(false);
-    })
-    .catch((err) => {
-      console.error('Error obteniendo sesión:', err);
-      if (mounted) {
+      .then(async ({ data: { session } }) => {
+        if (!mounted) return;
+        if (session?.user) {
+          setAccessToken(session.access_token);
+          await loadUserProfile(session.user.id, session.user.email ?? '');
+        }
         setIsLoading(false);
-      }
-    });
+      })
+      .catch((err) => {
+        console.error('Error obteniendo sesión:', err);
+        if (mounted) {
+          setIsLoading(false);
+        }
+      });
 
     const {
       data: { subscription },
@@ -135,19 +132,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     setAccessToken(data.session?.access_token ?? null);
+
     const profile = await loadUserProfile(
       data.user.id,
       data.user.email ?? email
     );
-    return { ok: true, role: profile?.role ?? 'student' };
+
+    if (!profile) {
+      setAccessToken(null);
+
+      return {
+        ok: false,
+        error: 'No se pudo cargar el perfil del usuario.',
+      };
+    }
+
+    return { ok: true, role: profile.role };
   };
 
   const register = async (input: RegisterInput) => {
     const { data, error } = await db.auth.signUp({
       email: input.email.trim(),
       password: input.password,
+      options: {
+        emailRedirectTo:
+          typeof window !== 'undefined'
+            ? `${window.location.origin}/auth/callback`
+            : undefined,
+        data: {
+          full_name: input.full_name.trim(),
+          career_id: Number(input.career_id),
+          semester: Number(input.semester),
+        },
+      },
     });
-
     if (error || !data.user) {
       return {
         ok: false,
@@ -155,31 +173,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    const res = await fetch('/api/profiles', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: data.user.id,
-        fullName: input.full_name.trim(),
-        careerId: Number(input.career_id),
-        semester: Number(input.semester),
-        role: 'student',
-        showProjectHistory: true,
-      }),
-    });
-
-    if (!res.ok) {
+    if (!data.session) {
       return {
-        ok: false,
-        error:
-          'Cuenta creada en Auth, pero falló al guardar el perfil en la base de datos.',
+        ok: true,
+        needsEmailConfirmation: true,
       };
     }
 
-    if (data.session) {
-      setAccessToken(data.session.access_token);
+    setAccessToken(data.session.access_token);
+
+    const profile = await loadUserProfile(
+      data.user.id,
+      input.email.trim()
+    );
+
+    if (!profile) {
+      setAccessToken(null);
+
+      return {
+        ok: false,
+        error: 'No se pudo cargar el perfil del usuario.',
+      };
     }
-    await loadUserProfile(data.user.id, input.email.trim());
+
     return { ok: true };
   };
 
