@@ -66,6 +66,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+
 export async function DELETE(request: NextRequest) {
   try {
     const id = Number(request.nextUrl.searchParams.get('id'));
@@ -74,17 +75,27 @@ export async function DELETE(request: NextRequest) {
     }
 
     const deleted = await vacancyService.delete(id);
+
+    if (deleted === 'conflict') {
+      return NextResponse.json(
+        { message: 'Cannot delete vacancy with related records' },
+        { status: 409 }
+      );
+    }
+
     if (!deleted) {
       return NextResponse.json(
         { message: 'Vacancy not found' },
         { status: 404 }
       );
     }
+
     return NextResponse.json({ message: 'Vacancy deleted' });
   } catch (error) {
     return internalServerError('Error deleting vacancy:', error);
   }
 }
+
 
 export async function POST(request: NextRequest) {
   try {
