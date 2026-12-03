@@ -15,14 +15,9 @@ function allowedOrigins() {
   return configured?.length ? configured : DEFAULT_ALLOWED_ORIGINS;
 }
 
-export function cors(request: NextRequest) {
+export function cors(request: NextRequest, response: NextResponse = NextResponse.next()) {
   const origin = request.headers.get('origin');
   const isAllowedOrigin = origin !== null && allowedOrigins().includes(origin);
-
-  const response =
-    request.method === 'OPTIONS'
-      ? new NextResponse(null, { status: 204 })
-      : NextResponse.next();
 
   response.headers.append('Vary', 'Origin');
 
@@ -30,7 +25,14 @@ export function cors(request: NextRequest) {
     response.headers.set('Access-Control-Allow-Origin', origin);
     response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
     response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+    response.headers.set('Access-Control-Allow-Credentials', 'true');
     response.headers.set('Access-Control-Max-Age', '86400');
+  }
+
+  if (request.method === 'OPTIONS') {
+    const preflight = new NextResponse(null, { status: 204 });
+    response.headers.forEach((value, key) => preflight.headers.set(key, value));
+    return preflight;
   }
 
   return response;

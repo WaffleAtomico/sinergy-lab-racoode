@@ -1,97 +1,118 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { NextRequest, NextResponse } from 'next/server';
-import { middleware, config } from '../../src/middleware/middleware';
+import { proxy, config } from '../../src/proxy';
 
-const { mockRateLimit, mockCors, mockGetUser } = vi.hoisted(() => ({
-  mockRateLimit: vi.fn(),
-  mockCors: vi.fn(),
-  mockGetUser: vi.fn(),
+const mocks = vi.hoisted(() => ({
+  rateLimit: vi.fn(),
+  cors: vi.fn(),
+  createServerClient: vi.fn(),
+  getClaims: vi.fn(),
 }));
 
-vi.mock('../../src/utils/rate-limiter', () => ({ rateLimit: mockRateLimit }));
-vi.mock('../../src/middleware/cors', () => ({ cors: mockCors }));
-vi.mock('../../src/lib/supabase', () => ({
-  db: { auth: { getUser: mockGetUser } },
+vi.mock('../../src/utils/rate-limiter', () => ({ rateLimit: mocks.rateLimit }));
+vi.mock('../../src/middleware/cors', () => ({ cors: mocks.cors }));
+vi.mock('../../src/lib/supabase/env', () => ({
+  supabaseUrl: 'https://example.supabase.co',
+  supabaseKey: 'publishable-key',
+}));
+vi.mock('@supabase/ssr', () => ({
+  createServerClient: mocks.createServerClient,
 }));
 
 function requestWith(
   pathname: string,
-  headers: Record<string, string> = {},
-  method = 'GET'
+  method = 'GET',
+  headers: Record<string, string> = {}
 ): NextRequest {
   return {
     headers: new Headers(headers),
     method,
     nextUrl: { pathname },
+    cookies: { getAll: () => [], set: vi.fn() },
   } as unknown as NextRequest;
 }
 
-describe('global middleware', () => {
+type AuthCookieOptions = {
+  cookies: {
+    getAll: () => unknown;
+    setAll: (
+      cookiesToSet: {
+        name: string;
+        value: string;
+        options: Record<string, unknown>;
+      }[]
+    ) => void;
+  };
+};
+
+let authCookieOptions: AuthCookieOptions;
+
+describe('global proxy', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockRateLimit.mockReturnValue(undefined);
-    mockCors.mockReturnValue({ source: 'cors' });
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+    mocks.rateLimit.mockReturnValue(undefined);
+    mocks.cors.mockImplementation((_request, response) => response);
+    mocks.getClaims.mockResolvedValue({ data: { claims: { sub: 'user-1' } }, error: null });
+    mocks.createServerClient.mockImplementation((_url, _key, options) => {
+      authCookieOptions = options as AuthCookieOptions;
+      return { auth: { getClaims: mocks.getClaims } };
+    });
   });
 
   it('returns the rate limit response when the client is throttled', async () => {
     const throttled = { status: 429 } as unknown as NextResponse;
-    mockRateLimit.mockReturnValue(throttled);
+    mocks.rateLimit.mockReturnValue(throttled);
 
-    const response = await middleware(requestWith('/api/projects'));
+    const response = await proxy(requestWith('/api/projects'));
 
     expect(response).toBe(throttled);
-    expect(mockCors).not.toHaveBeenCalled();
+    expect(mocks.cors).not.toHaveBeenCalled();
   });
 
   it('applies CORS to public API routes', async () => {
-    const corsResponse = { source: 'cors' } as unknown as NextResponse;
-    mockCors.mockReturnValue(corsResponse);
+    const response = await proxy(requestWith('/api/skills'));
 
-    const response = await middleware(requestWith('/api/skills'));
-
-    expect(response).toBe(corsResponse);
-    expect(mockCors).toHaveBeenCalled();
+    expect(mocks.cors).toHaveBeenCalled();
+    expect(response).toBeDefined();
   });
 
-  it('keeps project reads public', async () => {
-    const corsResponse = { source: 'cors' } as unknown as NextResponse;
-    mockCors.mockReturnValue(corsResponse);
+  it('answers preflight requests with 204', async () => {
+    const preflight = { status: 204 } as unknown as NextResponse;
+    mocks.cors.mockReturnValue(preflight);
 
-    const response = await middleware(requestWith('/api/projects'));
+    const response = await proxy(requestWith('/api/projects', 'OPTIONS'));
 
-    expect(response).toBe(corsResponse);
-    expect(mockGetUser).not.toHaveBeenCalled();
+    expect(response).toBe(preflight);
+    expect(mocks.cors).toHaveBeenCalled();
+    expect(mocks.getClaims).not.toHaveBeenCalled();
   });
 
-  it('rejects project writes without an authorization header', async () => {
-    const response = await middleware(requestWith('/api/projects', {}, 'POST'));
+  it('refreshes and verifies the Supabase session for normal requests', async () => {
+    await proxy(requestWith('/api/projects/1'));
 
-    expect(response.status).toBe(401);
-    await expect(response.json()).resolves.toEqual({ message: 'Unauthorized' });
+    expect(mocks.createServerClient).toHaveBeenCalled();
+    expect(mocks.getClaims).toHaveBeenCalled();
   });
 
-  it('rejects project writes when the token is not valid', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null }, error: { message: 'invalid JWT' } });
+  it('reads incoming cookies and writes refreshed ones onto the response', async () => {
+    const request = requestWith('/api/projects/1');
+    const responses: NextResponse[] = [];
+    mocks.cors.mockImplementation((_request, response) => {
+      responses.push(response);
+      return response;
+    });
+    mocks.getClaims.mockImplementation(async () => {
+      authCookieOptions.cookies.setAll([
+        { name: 'sb-access-token', value: 'new-token', options: { path: '/' } },
+      ]);
+      return { data: { claims: { sub: 'user-1' } }, error: null };
+    });
 
-    const response = await middleware(
-      requestWith('/api/projects', { authorization: 'Bearer fake' }, 'POST')
-    );
+    await proxy(request);
 
-    expect(response.status).toBe(401);
-    expect(mockGetUser).toHaveBeenCalledWith('fake');
-  });
-
-  it('allows project writes when Supabase validates the token', async () => {
-    const corsResponse = { source: 'cors' } as unknown as NextResponse;
-    mockCors.mockReturnValue(corsResponse);
-
-    const response = await middleware(
-      requestWith('/api/projects', { authorization: 'Bearer valid' }, 'POST')
-    );
-
-    expect(response).toBe(corsResponse);
-    expect(mockGetUser).toHaveBeenCalledWith('valid');
+    expect(authCookieOptions.cookies.getAll()).toEqual([]);
+    expect(request.cookies.set).toHaveBeenCalledWith('sb-access-token', 'new-token');
+    expect(responses.at(-1)?.cookies.get('sb-access-token')?.value).toBe('new-token');
   });
 
   it('only matches API routes', () => {

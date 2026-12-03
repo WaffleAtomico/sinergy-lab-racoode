@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SkillService } from '@/src/services/skill.service';
+import { getAuthContext, forbidden, unauthorized } from '@/src/lib/auth';
 import * as logger from '@/src/utils/logger';
 
 const skillService = new SkillService();
@@ -33,6 +34,14 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+    if (auth.role !== 'admin') {
+      return forbidden();
+    }
+
     const body = await request.json();
     const skill = await skillService.create(body);
     return NextResponse.json(skill, { status: 201 });

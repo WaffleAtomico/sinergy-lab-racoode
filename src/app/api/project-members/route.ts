@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ProjectMemberService } from '../../../services/project-member.service';
+import { ProjectService } from '../../../services/project.service';
+import { getAuthContext, forbidden, unauthorized } from '../../../lib/auth';
 import { isValidPositiveNumber, isValidUuid } from '../../../utils/validation';
 import {
   internalServerError,
@@ -7,6 +9,7 @@ import {
 } from '../../../utils/http';
 
 const projectMemberService = new ProjectMemberService();
+const projectService = new ProjectService();
 
 export async function GET(request: NextRequest) {
   try {
@@ -74,6 +77,11 @@ export async function DELETE(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+
     const body = await request.json();
     const { projectId, profileId } = body;
 
@@ -82,6 +90,19 @@ export async function POST(request: NextRequest) {
         { message: 'projectId and profileId are required' },
         { status: 400 }
       );
+    }
+
+    const project = await projectService.getById(Number(projectId));
+
+    if (!project) {
+      return NextResponse.json(
+        { message: 'Project not found' },
+        { status: 404 }
+      );
+    }
+
+    if (auth.role !== 'admin' && project.created_by !== auth.userId) {
+      return forbidden();
     }
 
     const existingMember =
@@ -101,7 +122,6 @@ export async function POST(request: NextRequest) {
       Number(projectId),
       profileId
     );
-
     return NextResponse.json(member, { status: 201 });
   } catch (error) {
     return internalServerError(
