@@ -5,6 +5,7 @@ import {
   internalServerError,
   invalidIdResponse,
 } from '../../../utils/http';
+
 const projectMemberService = new ProjectMemberService();
 
 export async function GET(request: NextRequest) {
@@ -19,10 +20,16 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const members = await projectMemberService.getByProject(Number(projectId));
+    const members = await projectMemberService.getByProject(
+      Number(projectId)
+    );
+
     return NextResponse.json(members);
   } catch (error) {
-    return internalServerError('Error fetching project members:', error);
+    return internalServerError(
+      'Error fetching project members:',
+      error
+    );
   }
 }
 
@@ -32,22 +39,36 @@ export async function DELETE(request: NextRequest) {
     const projectId = Number(searchParams.get('projectId'));
     const profileId = searchParams.get('profileId');
 
-    if (!isValidPositiveNumber(projectId) || !profileId || !isValidUuid(profileId)) {
+    if (
+      !isValidPositiveNumber(projectId) ||
+      !profileId ||
+      !isValidUuid(profileId)
+    ) {
       return invalidIdResponse(
         'Valid projectId and profileId query parameters are required'
       );
     }
 
-    const member = await projectMemberService.removeMember(projectId, profileId);
+    const member = await projectMemberService.removeMember(
+      projectId,
+      profileId
+    );
+
     if (!member) {
       return NextResponse.json(
         { message: 'Project member not found' },
         { status: 404 }
       );
     }
-    return NextResponse.json({ message: 'Project member removed' });
+
+    return NextResponse.json({
+      message: 'Project member removed',
+    });
   } catch (error) {
-    return internalServerError('Error removing project member:', error);
+    return internalServerError(
+      'Error removing project member:',
+      error
+    );
   }
 }
 
@@ -63,9 +84,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const member = await projectMemberService.addMember(Number(projectId), profileId);
+    const existingMember =
+      await projectMemberService.getByProjectAndProfile(
+        Number(projectId),
+        profileId
+      );
+
+    if (existingMember) {
+      return NextResponse.json(
+        { message: 'User is already a member of this project' },
+        { status: 409 }
+      );
+    }
+
+    const member = await projectMemberService.addMember(
+      Number(projectId),
+      profileId
+    );
+
     return NextResponse.json(member, { status: 201 });
   } catch (error) {
-    return internalServerError('Error adding project member:', error);
+    return internalServerError(
+      'Error adding project member:',
+      error
+    );
   }
 }

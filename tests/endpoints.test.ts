@@ -300,6 +300,35 @@ describe('PATCH /api/notifications', () => {
   });
 });
 
+describe('POST /api/project-members', () => {
+  it('returns 409 when the user is already a member of the project', async () => {
+    vi.mocked(
+      projectMemberRepository.getProjectMemberByProjectAndProfile
+    ).mockResolvedValue({
+      project_id: 1,
+      profile_id: profileId,
+      joined_at: '2026-01-01T00:00:00.000Z',
+    });
+
+    const response = await projectMembersRoute.POST(
+      request('/api/project-members', 'POST', {
+        projectId: 1,
+        profileId,
+      })
+    );
+
+    expect(response.status).toBe(409);
+
+    await expect(response.json()).resolves.toEqual({
+      message: 'User is already a member of this project',
+    });
+
+    expect(
+      projectMemberRepository.addProjectMember
+    ).not.toHaveBeenCalled();
+  });
+});
+
 describe('DELETE /api/project-members', () => {
   it('removes a project member', async () => {
     const removed = { project_id: 1, profile_id: profileId, left_at: '2026-01-01T00:00:00.000Z' };
