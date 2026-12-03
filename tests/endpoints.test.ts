@@ -14,6 +14,16 @@ import * as applicationRepository from '../src/repositories/application.reposito
 import * as notificationRepository from '../src/repositories/notification.repository';
 import * as projectMemberRepository from '../src/repositories/project-member.repository';
 import * as projectUpdateRepository from '../src/repositories/project-update.repository';
+import * as auth from '../src/lib/auth';
+
+vi.mock('../src/lib/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/lib/auth')>();
+
+  return {
+    ...actual,
+    getAuthContext: vi.fn(),
+  };
+});
 
 vi.mock('../src/repositories/project.repository', () => ({
   getProjects: vi.fn(),
@@ -300,8 +310,24 @@ describe('PATCH /api/notifications', () => {
   });
 });
 
+
 describe('POST /api/project-members', () => {
   it('returns 409 when the user is already a member of the project', async () => {
+    vi.mocked(auth.getAuthContext).mockResolvedValueOnce({
+      userId: profileId,
+      email: 'test@example.com',
+      role: 'admin',
+      profile: {
+        id: profileId,
+        role: 'admin',
+      } as never,
+    });
+
+    vi.mocked(projectRepository.getProjectById).mockResolvedValueOnce({
+      id: 1,
+      created_by: profileId,
+    } as never);
+
     vi.mocked(
       projectMemberRepository.getProjectMemberByProjectAndProfile
     ).mockResolvedValue({
@@ -328,6 +354,7 @@ describe('POST /api/project-members', () => {
     ).not.toHaveBeenCalled();
   });
 });
+
 
 describe('DELETE /api/project-members', () => {
   it('removes a project member', async () => {
