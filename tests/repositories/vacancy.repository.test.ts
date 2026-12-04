@@ -133,13 +133,25 @@ describe('vacancy.repository', () => {
     await expect(deleteVacancy(1)).resolves.toBe(false);
   });
 
-  it('deleteVacancy returns false on error', async () => {
-    const query = createQuery({ data: null, error: { message: 'boom' } });
+  
+  it('deleteVacancy returns conflict when related records exist', async () => {
+    const query = createQuery({
+      data: null,
+      error: {
+        code: '23503',
+        message: 'Foreign key violation',
+      },
+    });
     mockFrom.mockReturnValue(query);
-    const errorSpy = silenceConsoleError();
 
-    await expect(deleteVacancy(1)).resolves.toBe(false);
+    await expect(deleteVacancy(1)).resolves.toBe('conflict');
+  });
 
-    errorSpy.mockRestore();
+  it('deleteVacancy throws on unexpected errors', async () => {
+    const error = { message: 'boom' };
+    const query = createQuery({ data: null, error });
+    mockFrom.mockReturnValue(query);
+
+    await expect(deleteVacancy(1)).rejects.toEqual(error);
   });
 });

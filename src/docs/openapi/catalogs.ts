@@ -1,27 +1,23 @@
-import { arrayOf, body, errors, ok, query, ref } from './helpers';
+import { arrayOf, createOp, getOp, query, ref } from './helpers';
 
 const catalog = (schema: string, plural: string, singular: string, created: string) => ({
-  get: {
-    tags: ['catalogs'],
-    summary: `Obtener ${plural}`,
-    parameters: [query('id', { type: 'integer' })],
-    responses: {
-      '200': ok(`${singular} o lista de ${plural}.`, {
-        oneOf: [ref(schema), arrayOf(schema)],
-      }),
-      ...errors('404', '500'),
-    },
-  },
-  post: {
-    tags: ['catalogs'],
-    summary: `Crear ${singular}`,
-    description: 'Solo administradores.',
-    requestBody: body(`${schema}Input`),
-    responses: {
-      '201': ok(created, ref(schema)),
-      ...errors('401', '403', '500'),
-    },
-  },
+  get: getOp(
+    'catalogs',
+    `Obtener ${plural}`,
+    `${singular} o lista de ${plural}.`,
+    { oneOf: [ref(schema), arrayOf(schema)] },
+    ['404', '500'],
+    { parameters: [query('id', { type: 'integer' })] },
+  ),
+  post: createOp(
+    'catalogs',
+    `Crear ${singular}`,
+    created,
+    `${schema}Input`,
+    schema,
+    ['401', '403', '500'],
+    { description: 'Solo administradores.' },
+  ),
 });
 
 export const catalogPaths = {

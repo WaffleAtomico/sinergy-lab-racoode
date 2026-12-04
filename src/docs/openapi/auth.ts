@@ -1,15 +1,11 @@
-import { errors, ok, ref } from './helpers';
+import { getOp, ref } from './helpers';
+
+const TAG = 'auth';
 
 export const authPaths = {
   '/api/auth/me': {
-    get: {
-      tags: ['auth'],
-      summary: 'Obtener sesión actual',
+    get: getOp(TAG, 'Obtener sesión actual', 'Usuario y perfil de la sesión.', ref('AuthMe'), ['401'], {
       description: 'Devuelve el usuario autenticado y su perfil.',
-      responses: {
-        '200': ok('Usuario y perfil de la sesión.', ref('AuthMe')),
-        ...errors('401'),
-      },
-    },
+    }),
   },
 } as const;

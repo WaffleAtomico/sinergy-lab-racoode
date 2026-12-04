@@ -38,7 +38,7 @@ export class VacancyService {
     return updateVacancy(id, data);
   }
 
-  async delete(id: number): Promise<boolean> {
+  async delete(id: number): Promise<boolean | 'conflict'> {
     return deleteVacancy(id);
   }
 }

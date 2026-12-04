@@ -23,8 +23,91 @@ const errorResponses = {
   '500': responseRef('InternalServerError'),
 };
 
-export const errors = (...codes: Array<keyof typeof errorResponses>) =>
+export type ErrorCode = keyof typeof errorResponses;
+
+export const errors = (...codes: ErrorCode[]) =>
   Object.fromEntries(codes.map((code) => [code, errorResponses[code]]));
+
+type OperationOptions = {
+  description?: string;
+  parameters?: unknown[];
+  requestBody?: unknown;
+};
+
+export const operation = (
+  tag: string,
+  summary: string,
+  responses: Record<string, unknown>,
+  options: OperationOptions = {},
+) => ({
+  tags: [tag],
+  summary,
+  ...(options.description ? { description: options.description } : {}),
+  ...(options.parameters ? { parameters: options.parameters } : {}),
+  ...(options.requestBody ? { requestBody: options.requestBody } : {}),
+  responses,
+});
+
+export const getOp = (
+  tag: string,
+  summary: string,
+  okDescription: string,
+  schema: object,
+  codes: ErrorCode[],
+  options: OperationOptions = {},
+) =>
+  operation(
+    tag,
+    summary,
+    { '200': ok(okDescription, schema), ...errors(...codes) },
+    options,
+  );
+
+export const createOp = (
+  tag: string,
+  summary: string,
+  okDescription: string,
+  inputSchema: string,
+  schema: string,
+  codes: ErrorCode[],
+  options: OperationOptions = {},
+) =>
+  operation(
+    tag,
+    summary,
+    { '201': ok(okDescription, ref(schema)), ...errors(...codes) },
+    { ...options, requestBody: body(inputSchema) },
+  );
+
+export const deleteOp = (
+  tag: string,
+  summary: string,
+  okDescription: string,
+  codes: ErrorCode[],
+  options: OperationOptions = {},
+) =>
+  operation(
+    tag,
+    summary,
+    { '200': ok(okDescription, ref('Message')), ...errors(...codes) },
+    options,
+  );
+
+export const patchOp = (
+  tag: string,
+  summary: string,
+  changesSchema: string,
+  schema: string,
+  okDescription: string,
+  codes: ErrorCode[],
+  options: OperationOptions = {},
+) =>
+  operation(
+    tag,
+    summary,
+    { '200': ok(okDescription, ref(schema)), ...errors(...codes) },
+    { ...options, requestBody: body(changesSchema) },
+  );
 
 export const query = (
   name: string,

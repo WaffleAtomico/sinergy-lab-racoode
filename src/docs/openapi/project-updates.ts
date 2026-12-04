@@ -1,35 +1,35 @@
-import { arrayOf, body, errors, ok, query, queryId, ref } from './helpers';
+import { arrayOf, createOp, deleteOp, getOp, query, queryId } from './helpers';
+
+const TAG = 'project-updates';
 
 export const projectUpdatePaths = {
   '/api/project-updates': {
-    get: {
-      tags: ['project-updates'],
-      summary: 'Listar actualizaciones de un proyecto',
-      parameters: [query('projectId', { type: 'integer' }, true)],
-      responses: {
-        '200': ok('Actualizaciones del proyecto.', arrayOf('ProjectUpdate')),
-        ...errors('400', '500'),
+    get: getOp(
+      TAG,
+      'Listar actualizaciones de un proyecto',
+      'Actualizaciones del proyecto.',
+      arrayOf('ProjectUpdate'),
+      ['400', '500'],
+      { parameters: [query('projectId', { type: 'integer' }, true)] },
+    ),
+    post: createOp(
+      TAG,
+      'Crear actualización de proyecto',
+      'Actualización creada.',
+      'ProjectUpdateInput',
+      'ProjectUpdate',
+      ['401', '403', '404', '500'],
+      {
+        description:
+          'Requiere sesión. Solo el creador del proyecto o un administrador pueden publicar. created_by siempre es el usuario autenticado.',
       },
-    },
-    post: {
-      tags: ['project-updates'],
-      summary: 'Crear actualización de proyecto',
-      description:
-        'Requiere sesión. Solo el creador del proyecto o un administrador pueden publicar. created_by siempre es el usuario autenticado.',
-      requestBody: body('ProjectUpdateInput'),
-      responses: {
-        '201': ok('Actualización creada.', ref('ProjectUpdate')),
-        ...errors('401', '403', '404', '500'),
-      },
-    },
-    delete: {
-      tags: ['project-updates'],
-      summary: 'Eliminar actualización',
-      parameters: [queryId()],
-      responses: {
-        '200': ok('Actualización eliminada.', ref('Message')),
-        ...errors('400', '404', '500'),
-      },
-    },
+    ),
+    delete: deleteOp(
+      TAG,
+      'Eliminar actualización',
+      'Actualización eliminada.',
+      ['400', '404', '500'],
+      { parameters: [queryId()] },
+    ),
   },
 } as const;
