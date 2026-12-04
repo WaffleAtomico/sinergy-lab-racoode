@@ -79,6 +79,19 @@ describe('VacancyService', () => {
     expect(mocked.deleteVacancy).toHaveBeenCalledWith(10);
   });
 
+  it('delete returns conflict when related records exist', async () => {
+    mocked.deleteVacancy.mockResolvedValueOnce('conflict');
+
+    await expect(service.delete(10)).resolves.toBe('conflict');
+    expect(mocked.deleteVacancy).toHaveBeenCalledWith(10);
+  });
+
+  it('delete propagates unexpected repository errors', async () => {
+    mocked.deleteVacancy.mockRejectedValueOnce(new Error('timeout'));
+
+    await expect(service.delete(10)).rejects.toThrow('timeout');
+  });
+
   it('propagates repository errors', async () => {
     mocked.getVacancyById.mockRejectedValue(new Error('timeout'));
 
