@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ProjectService } from '../../../services/project.service';
 import { NotificationService } from '../../../services/notification.service';
 import type { NewProject } from '../../../models/projects';
+import { getAuthContext, unauthorized } from '../../../lib/auth';
 import { isValidPositiveNumber } from '../../../utils/validation';
 import {
   internalServerError,
@@ -17,8 +18,8 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
-    const limit = parseInt(searchParams.get('limit') || '100', 10);
-    const offset = parseInt(searchParams.get('offset') || '0', 10);
+    const limit = Number.parseInt(searchParams.get('limit') || '100', 10);
+    const offset = Number.parseInt(searchParams.get('offset') || '0', 10);
     const createdBy =
       searchParams.get('created_by') || searchParams.get('createdBy');
 
@@ -98,6 +99,11 @@ export async function DELETE(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+
     const body = await request.json();
 
     if (!body.title || !body.description || !body.objective) {
@@ -107,9 +113,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Ownership and moderation fields always come from the verified session.
+    body.createdBy = auth.userId;
+    body.created_by = auth.userId;
+    if (auth.role !== 'admin') {
+      delete body.moderationStatus;
+      delete body.reviewedBy;
+      delete body.reviewedAt;
+      delete body.rejectionReason;
+    }
+
     const project = await projectService.create(body);
 
-    const creatorId = body.created_by || body.creator_id || body.owner_id;
+    const creatorId = body.created_by || auth.userId;
     if (creatorId) {
       try {
         await notificationService.create({

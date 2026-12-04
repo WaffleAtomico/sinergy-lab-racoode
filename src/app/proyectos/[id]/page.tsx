@@ -41,6 +41,8 @@ function DetalleProyectoContent() {
   const params = useParams();
   const id = String(params?.id ?? '');
   const { user, accessToken } = useAuth();
+  const userId = user?.id;
+  const userName = user?.full_name;
 
   const [proyecto, setProyecto] = useState<RealProject | null>(null);
   const [vacantes, setVacantes] = useState<RealVacancy[]>([]);
@@ -92,8 +94,8 @@ function DetalleProyectoContent() {
       }
 
       if (projData.created_by) {
-        if (user?.id === projData.created_by && user.full_name) {
-          setLiderNombre(user.full_name);
+        if (userId === projData.created_by && userName) {
+          setLiderNombre(userName);
         } else {
           const profRes = await fetch(`/api/profiles?id=${projData.created_by}`);
           if (profRes.ok) {
@@ -108,7 +110,7 @@ function DetalleProyectoContent() {
     } finally {
       setLoading(false);
     }
-  }, [id, user?.id, user?.full_name]);
+  }, [id, userId, userName]);
 
   useEffect(() => {
     void cargarTodo();
@@ -326,10 +328,14 @@ function DetalleProyectoContent() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-amber-50 text-xs font-semibold">
+                <label
+                  htmlFor="vac-title"
+                  className="text-amber-50 text-xs font-semibold"
+                >
                   Título de la Vacante *
                 </label>
                 <input
+                  id="vac-title"
                   type="text"
                   required
                   value={vacTitle}
@@ -341,10 +347,14 @@ function DetalleProyectoContent() {
 
               {carreras.length > 0 && (
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-amber-50 text-xs font-semibold">
+                  <label
+                    htmlFor="vac-career"
+                    className="text-amber-50 text-xs font-semibold"
+                  >
                     Carrera sugerida (opcional)
                   </label>
                   <select
+                    id="vac-career"
                     value={vacCareerId}
                     onChange={(e) => setVacCareerId(e.target.value)}
                     className="px-3.5 py-2.5 bg-[#130e66] rounded-xl border border-indigo-300/25 text-amber-50 text-sm focus:outline-none focus:border-purple-500"
@@ -360,10 +370,14 @@ function DetalleProyectoContent() {
               )}
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-amber-50 text-xs font-semibold">
+                <label
+                  htmlFor="vac-positions"
+                  className="text-amber-50 text-xs font-semibold"
+                >
                   Lugares disponibles *
                 </label>
                 <input
+                  id="vac-positions"
                   type="number"
                   min={1}
                   max={20}
@@ -375,10 +389,14 @@ function DetalleProyectoContent() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-amber-50 text-xs font-semibold">
+                <label
+                  htmlFor="vac-hours"
+                  className="text-amber-50 text-xs font-semibold"
+                >
                   Horas por semana *
                 </label>
                 <input
+                  id="vac-hours"
                   type="number"
                   min={1}
                   max={40}
@@ -390,10 +408,14 @@ function DetalleProyectoContent() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-amber-50 text-xs font-semibold">
+                <label
+                  htmlFor="vac-collab"
+                  className="text-amber-50 text-xs font-semibold"
+                >
                   Tipo de colaboración *
                 </label>
                 <select
+                  id="vac-collab"
                   value={vacCollabType}
                   onChange={(e) =>
                     setVacCollabType(e.target.value as 'volunteer' | 'paid')
@@ -423,10 +445,14 @@ function DetalleProyectoContent() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-amber-50 text-xs font-semibold">
+              <label
+                htmlFor="vac-desc"
+                className="text-amber-50 text-xs font-semibold"
+              >
                 Descripción y requisitos *
               </label>
               <textarea
+                id="vac-desc"
                 required
                 rows={3}
                 value={vacDescripcion}

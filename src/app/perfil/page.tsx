@@ -6,9 +6,10 @@ import { Button } from '../../components/Button';
 import { StatusBadge } from '../../components/StatusBadge';
 import { ProjectCard } from '../../components/ProjectCard';
 import { useAuth } from '../../context/AuthContext';
-import { db } from '../../lib/supabase';
+import { createClient } from '../../lib/supabase/client';
 import Image from 'next/image';
 
+const supabase = createClient();
 interface CareerOption {
   id: number;
   name: string;
@@ -57,7 +58,7 @@ function resolveFileUrl(
   if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
     return pathOrUrl;
   }
-  const { data } = db.storage.from(bucket).getPublicUrl(pathOrUrl);
+  const { data } = supabase.storage.from(bucket).getPublicUrl(pathOrUrl);
   return data.publicUrl;
 }
 
@@ -235,7 +236,7 @@ export default function PerfilPage() {
 
     try {
       const filePath = `${user.id}/cv-${Date.now()}.pdf`;
-      const { error: uploadError } = await db.storage
+      const { error: uploadError } = await supabase.storage
         .from('cvs')
         .upload(filePath, file, { upsert: true });
 

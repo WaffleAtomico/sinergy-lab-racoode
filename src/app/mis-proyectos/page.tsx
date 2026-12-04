@@ -35,6 +35,7 @@ export default function MisProyectosPage() {
       return;
     }
 
+    const userId = user.id;
     let active = true;
 
     async function loadData() {
@@ -42,7 +43,7 @@ export default function MisProyectosPage() {
         setLoading(true);
         const [projRes, memRes] = await Promise.all([
           fetch('/api/projects?limit=100'),
-          fetch(`/api/project-members?profileId=${user!.id}`),
+          fetch(`/api/project-members?profileId=${userId}`),
         ]);
 
         if (!active) return;

@@ -8,6 +8,10 @@ export function isValidEmail(value: string): boolean {
   return emailRegex.test(value);
 }
 
+export function isInstitutionalEmail(value: string): boolean {
+  return /^[^\s@]+@iteso\.mx$/i.test(value.trim());
+}
+
 export function isValidPositiveNumber(value: number): boolean {
   return Number.isInteger(value) && value > 0;
 }

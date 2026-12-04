@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { NotificationService } from '../../../services/notification.service';
+import { getAuthContext, forbidden, unauthorized } from '../../../lib/auth';
 import { isValidPositiveNumber } from '../../../utils/validation';
 import {
   internalServerError,
@@ -9,6 +10,11 @@ const notificationService = new NotificationService();
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+
     const { searchParams } = request.nextUrl;
     const recipientId =
       searchParams.get('recipientId') ||
@@ -21,6 +27,10 @@ export async function GET(request: NextRequest) {
         { message: 'recipientId or user_id query parameter is required' },
         { status: 400 }
       );
+    }
+
+    if (auth.role !== 'admin' && recipientId !== auth.userId) {
+      return forbidden();
     }
 
     const notifications = await notificationService.getByRecipient(recipientId);
@@ -71,7 +81,16 @@ export async function PATCH(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+
     const body = await request.json();
+    // Recipients cannot be spoofed by non-admins.
+    if (auth.role !== 'admin') {
+      body.recipientId = auth.userId;
+    }
     const notification = await notificationService.create(body);
     return NextResponse.json(notification, { status: 201 });
   } catch (error) {

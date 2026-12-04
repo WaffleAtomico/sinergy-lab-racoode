@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ApplicationService } from '../../../services/application.service';
 import { NotificationService } from '../../../services/notification.service';
 import type { Application } from '../../../repositories/application.repository';
+import { getAuthContext, unauthorized } from '../../../lib/auth';
 import { db } from '../../../lib/supabase';
 import { isValidPositiveNumber } from '../../../utils/validation';
 import {
@@ -103,12 +104,25 @@ export async function PATCH(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+
     const body = await request.json();
-    const application = await applicationService.create(body);
+    const vacancyId = Number(body.vacancyId ?? body.vacancy_id);
+
+    const normalizedBody = {
+      ...body,
+      vacancyId,
+      applicantId: auth.userId,
+      message: body.message ?? body.motivation ?? '',
+    };
+
+    const application = await applicationService.create(normalizedBody);
 
     // Buscar el proyecto de la vacante para notificar a su líder
     try {
-      const vacancyId = Number(body.vacancyId ?? body.vacancy_id);
       if (vacancyId) {
         const { data: vacancy } = await db
           .from('vacancies')
@@ -119,11 +133,11 @@ export async function POST(request: NextRequest) {
         if (vacancy?.project_id) {
           const { data: project } = await db
             .from('projects')
-            .select('title, creator_id, owner_id')
+            .select('title, created_by')
             .eq('id', vacancy.project_id)
             .maybeSingle();
 
-          const ownerId = project?.creator_id || project?.owner_id;
+          const ownerId = project?.created_by;
           if (ownerId && ownerId !== application.applicant_id) {
             await notificationService.create({
               recipientId: ownerId,

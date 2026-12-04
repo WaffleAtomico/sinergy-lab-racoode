@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { TopicService } from '@/src/services/topic.service';
+import { getAuthContext, forbidden, unauthorized } from '@/src/lib/auth';
 import * as logger from '@/src/utils/logger';
 
 const topicService = new TopicService();
@@ -33,6 +34,14 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await getAuthContext();
+    if (!auth) {
+      return unauthorized();
+    }
+    if (auth.role !== 'admin') {
+      return forbidden();
+    }
+
     const body = await request.json();
     const topic = await topicService.create(body);
     return NextResponse.json(topic, { status: 201 });

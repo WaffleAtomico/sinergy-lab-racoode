@@ -1,7 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { db } from '../lib/supabase';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createClient } from '../lib/supabase/client';
 
 export type UserRole = 'student' | 'admin';
 
@@ -17,7 +17,6 @@ export interface UserProfile {
   cv_storage_path?: string | null;
   show_project_history: boolean;
 }
-
 
 interface RegisterInput {
   email: string;
@@ -45,16 +44,20 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const supabase = useMemo(() => createClient(), []);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const loadUserProfile = async (
     userId: string,
-    email: string
+    email: string,
+    token?: string | null
   ): Promise<UserProfile | null> => {
     try {
-      const res = await fetch(`/api/profiles?id=${userId}`);
+      const res = await fetch(`/api/profiles?id=${userId}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       if (res.ok) {
         const profile = await res.json();
         const merged: UserProfile = {
@@ -85,29 +88,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
-    db.auth.getSession()
-    .then(async ({ data: { session } }) => {
-      if (!mounted) return;
-      if (session?.user) {
-        setAccessToken(session.access_token);
-        await loadUserProfile(session.user.id, session.user.email ?? '');
-      }
-      setIsLoading(false);
-    })
-    .catch((err) => {
-      console.error('Error obteniendo sesión:', err);
-      if (mounted) {
+    supabase.auth
+      .getSession()
+      .then(async ({ data: { session } }) => {
+        if (!mounted) return;
+        if (session?.user) {
+          setAccessToken(session.access_token);
+          await loadUserProfile(
+            session.user.id,
+            session.user.email ?? '',
+            session.access_token
+          );
+        }
         setIsLoading(false);
-      }
-    });
+      })
+      .catch((err) => {
+        console.error('Error obteniendo sesión:', err);
+        if (mounted) {
+          setIsLoading(false);
+        }
+      });
 
     const {
       data: { subscription },
-    } = db.auth.onAuthStateChange(async (_event, session) => {
+    } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!mounted) return;
       if (session?.user) {
         setAccessToken(session.access_token);
-        await loadUserProfile(session.user.id, session.user.email ?? '');
+        await loadUserProfile(
+          session.user.id,
+          session.user.email ?? '',
+          session.access_token
+        );
       } else {
         setAccessToken(null);
         setUser(null);
@@ -119,10 +131,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [supabase]);
 
   const login = async (email: string, password: string) => {
-    const { data, error } = await db.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
@@ -134,16 +146,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    setAccessToken(data.session?.access_token ?? null);
+    const token = data.session?.access_token ?? null;
+    setAccessToken(token);
     const profile = await loadUserProfile(
       data.user.id,
-      data.user.email ?? email
+      data.user.email ?? email,
+      token
     );
     return { ok: true, role: profile?.role ?? 'student' };
   };
 
   const register = async (input: RegisterInput) => {
-    const { data, error } = await db.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: input.email.trim(),
       password: input.password,
     });
@@ -155,9 +169,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
+    const token = data.session?.access_token ?? null;
+    if (!token) {
+      return {
+        ok: false,
+        error:
+          'Cuenta creada, pero Supabase requiere confirmar tu correo (o desactivar "Confirm email" en Supabase Auth) antes de iniciar sesión.',
+      };
+    }
+
+    setAccessToken(token);
+
     const res = await fetch('/api/profiles', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
       body: JSON.stringify({
         id: data.user.id,
         fullName: input.full_name.trim(),
@@ -169,17 +197,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (!res.ok) {
+      const errBody = await res.json().catch(() => null);
       return {
         ok: false,
         error:
+          errBody?.message ||
           'Cuenta creada en Auth, pero falló al guardar el perfil en la base de datos.',
       };
     }
 
-    if (data.session) {
-      setAccessToken(data.session.access_token);
-    }
-    await loadUserProfile(data.user.id, input.email.trim());
+    await loadUserProfile(data.user.id, input.email.trim(), token);
     return { ok: true };
   };
 
@@ -189,7 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const dbFields = { ...updates };
     delete dbFields.email;
 
-    const { error } = await db
+    const { error } = await supabase
       .from('profiles')
       .update({ ...dbFields, updated_at: new Date().toISOString() })
       .eq('id', user.id);
@@ -203,7 +230,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
-    await db.auth.signOut();
+    await supabase.auth.signOut();
     setUser(null);
     setAccessToken(null);
   };

@@ -14,6 +14,22 @@ import * as applicationRepository from '../src/repositories/application.reposito
 import * as notificationRepository from '../src/repositories/notification.repository';
 import * as projectMemberRepository from '../src/repositories/project-member.repository';
 import * as projectUpdateRepository from '../src/repositories/project-update.repository';
+import * as auth from '../src/lib/auth';
+
+vi.mock('../src/lib/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/lib/auth')>();
+
+  return {
+    ...actual,
+    getAuthContext: vi.fn(),
+  };
+});
+
+vi.mock('../src/lib/supabase', () => ({
+  db: {
+    from: vi.fn(),
+  },
+}));
 
 vi.mock('../src/lib/supabase', () => ({
   db: {
@@ -191,6 +207,50 @@ describe('PATCH and DELETE /api/vacancies', () => {
     expect(response.status).toBe(200);
     expect(vacancyRepository.deleteVacancy).toHaveBeenCalledWith(2);
   });
+
+
+  it('returns 409 when the vacancy has related records', async () => {
+    vi.mocked(vacancyRepository.deleteVacancy)
+      .mockResolvedValueOnce('conflict');
+
+    const response = await vacanciesRoute.DELETE(
+      request('/api/vacancies?id=4', 'DELETE')
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      message: 'Cannot delete vacancy with related records',
+    });
+  });
+
+  it('returns 404 when the vacancy does not exist', async () => {
+    vi.mocked(vacancyRepository.deleteVacancy)
+      .mockResolvedValueOnce(false);
+
+    const response = await vacanciesRoute.DELETE(
+      request('/api/vacancies?id=99', 'DELETE')
+    );
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      message: 'Vacancy not found',
+    });
+  });
+
+  it('returns 500 when an unexpected error occurs', async () => {
+    vi.mocked(vacancyRepository.deleteVacancy)
+      .mockRejectedValueOnce(new Error('Database error'));
+
+    const response = await vacanciesRoute.DELETE(
+      request('/api/vacancies?id=4', 'DELETE')
+    );
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({
+      message: 'Internal server error',
+    });
+  });
+
 });
 
 describe('PATCH /api/profiles', () => {
@@ -306,6 +366,52 @@ describe('PATCH /api/notifications', () => {
     expect(notificationRepository.markNotificationAsRead).not.toHaveBeenCalled();
   });
 });
+
+
+describe('POST /api/project-members', () => {
+  it('returns 409 when the user is already a member of the project', async () => {
+    vi.mocked(auth.getAuthContext).mockResolvedValueOnce({
+      userId: profileId,
+      email: 'test@example.com',
+      role: 'admin',
+      profile: {
+        id: profileId,
+        role: 'admin',
+      } as never,
+    });
+
+    vi.mocked(projectRepository.getProjectById).mockResolvedValueOnce({
+      id: 1,
+      created_by: profileId,
+    } as never);
+
+    vi.mocked(
+      projectMemberRepository.getProjectMemberByProjectAndProfile
+    ).mockResolvedValue({
+      project_id: 1,
+      profile_id: profileId,
+      joined_at: '2026-01-01T00:00:00.000Z',
+    });
+
+    const response = await projectMembersRoute.POST(
+      request('/api/project-members', 'POST', {
+        projectId: 1,
+        profileId,
+      })
+    );
+
+    expect(response.status).toBe(409);
+
+    await expect(response.json()).resolves.toEqual({
+      message: 'User is already a member of this project',
+    });
+
+    expect(
+      projectMemberRepository.addProjectMember
+    ).not.toHaveBeenCalled();
+  });
+});
+
 
 describe('DELETE /api/project-members', () => {
   it('removes a project member', async () => {

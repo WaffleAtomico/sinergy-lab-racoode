@@ -165,12 +165,13 @@ export default function NotificacionesPage() {
             const mensaje = item.message || item.mensaje || '';
 
             return (
-              <div
+              <button
                 key={item.id}
+                type="button"
                 onClick={() => {
                   if (!leida) void marcarComoLeida(item.id);
                 }}
-                className={`p-5 rounded-2xl border transition flex flex-col sm:flex-row justify-between items-start gap-4 ${
+                className={`w-full text-left p-5 rounded-2xl border transition flex flex-col sm:flex-row justify-between items-start gap-4 ${
                   leida
                     ? 'bg-[#09064a]/60 border-indigo-300/15'
                     : 'bg-[#09064a] border-purple-500/50 shadow-md shadow-purple-900/20 cursor-pointer hover:border-purple-400'
@@ -199,7 +200,7 @@ export default function NotificacionesPage() {
                     </p>
                   </div>
                 </div>
-              </div>
+              </button>
             );
           })
         )}
