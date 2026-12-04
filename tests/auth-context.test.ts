@@ -56,8 +56,8 @@ vi.mock('react', async () => {
   };
 });
 
-vi.mock('../src/lib/supabase', () => ({
-  db: {
+vi.mock('../src/lib/supabase/client', () => ({
+  createClient: () => ({
     auth: {
       getSession: mocks.getSessionMock,
       onAuthStateChange: mocks.onAuthStateChangeMock,
@@ -66,7 +66,7 @@ vi.mock('../src/lib/supabase', () => ({
       signOut: mocks.signOutMock,
     },
     from: mocks.fromMock,
-  },
+  }),
 }));
 
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
@@ -158,7 +158,7 @@ describe('AuthContext', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    // Cambio de estado de autenticación (SIGNED_IN con fallback y SIGNED_OUT)
+    // Cambio de estado de autenticación (SIGNED_IN sin perfil y SIGNED_OUT)
     await authStateCb?.('SIGNED_IN', {
       access_token: 'token-2',
       user: { id: 'user-2', email: 'luis@iteso.mx' },
@@ -181,6 +181,30 @@ describe('AuthContext', () => {
     expect(failedLogin).toEqual({
       ok: false,
       error: 'Credenciales inválidas',
+    });
+
+    // Login con cuenta existente, pero sin perfil
+    mocks.signInWithPasswordMock.mockResolvedValueOnce({
+      data: {
+        user: { id: 'user-2', email: 'luis@iteso.mx' },
+        session: { access_token: 'tok-login' },
+      },
+      error: null,
+    });
+
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+    });
+
+    const failedProfileLogin = await captured.login(
+      'luis@iteso.mx',
+      '123'
+    );
+
+    expect(failedProfileLogin).toEqual({
+      ok: false,
+      error: 'No se pudo cargar el perfil del usuario.',
     });
 
     // login exitoso
@@ -219,22 +243,44 @@ describe('AuthContext', () => {
     });
     expect(failedReg).toEqual({ ok: false, error: 'Correo ya registrado' });
 
-    // register fallido al crear perfil en API
+    
+    // Registro pendiente de confirmación del correo
     mocks.signUpMock.mockResolvedValueOnce({
       data: { user: { id: 'user-3' }, session: null },
       error: null,
     });
-    fetchMock.mockResolvedValueOnce({ ok: false });
-    const failedProfileReg = await captured.register({
+
+    const fetchCallsBefore = fetchMock.mock.calls.length;
+
+    const pendingReg = await captured.register({
       email: 'nuevo@iteso.mx',
       password: '123',
       full_name: 'Nuevo',
       career_id: 1,
       semester: 2,
     });
-    expect(failedProfileReg.ok).toBe(false);
 
-    // register exitoso + catch si falla GET /api/profiles
+    expect(pendingReg).toEqual({
+      ok: true,
+      needsEmailConfirmation: true,
+    });
+
+    expect(mocks.signUpMock).toHaveBeenLastCalledWith({
+      email: 'nuevo@iteso.mx',
+      password: '123',
+      options: {
+        emailRedirectTo: undefined,
+        data: {
+          full_name: 'Nuevo',
+          career_id: 1,
+          semester: 2,
+        },
+      },
+    });
+
+    expect(fetchMock.mock.calls.length).toBe(fetchCallsBefore);
+
+    // Registro con sesión activa, pero sin poder cargar el perfil
     mocks.signUpMock.mockResolvedValueOnce({
       data: {
         user: { id: 'user-4' },
@@ -242,9 +288,43 @@ describe('AuthContext', () => {
       },
       error: null,
     });
-    fetchMock
-      .mockResolvedValueOnce({ ok: true })
-      .mockRejectedValueOnce(new Error('Network error'));
+
+    fetchMock.mockRejectedValueOnce(new Error('Network error'));
+
+    const failedProfileReg = await captured.register({
+      email: 'error@iteso.mx',
+      password: '123',
+      full_name: 'Usuario',
+      career_id: 1,
+      semester: 4,
+    });
+
+    expect(failedProfileReg).toEqual({
+      ok: false,
+      error: 'No se pudo cargar el perfil del usuario.',
+    });
+
+    // Registro exitoso con sesión activa
+    mocks.signUpMock.mockResolvedValueOnce({
+      data: {
+        user: { id: 'user-5' },
+        session: { access_token: 'tok-reg' },
+      },
+      error: null,
+    });
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        id: 'user-5',
+        full_name: 'Éxito',
+        career_id: 1,
+        semester: 4,
+        role: 'student',
+        show_project_history: true,
+      }),
+    });
+
     const okReg = await captured.register({
       email: 'exito@iteso.mx',
       password: '123',
@@ -252,7 +332,9 @@ describe('AuthContext', () => {
       career_id: 1,
       semester: 4,
     });
+
     expect(okReg).toEqual({ ok: true });
+
 
     // logout y cleanup
     await captured.logout();
