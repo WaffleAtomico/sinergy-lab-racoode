@@ -1,104 +1,125 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ApplicationService } from '../../src/services/application.service';
-import * as applicationRepository from '../../src/repositories/application.repository';
 
-vi.mock('../../src/repositories/application.repository', () => ({
+const mocks = vi.hoisted(() => ({
   getApplicationsByVacancy: vi.fn(),
+  getApplicationsByApplicant: vi.fn(),
   getApplicationById: vi.fn(),
   createApplication: vi.fn(),
   updateApplication: vi.fn(),
   deleteApplication: vi.fn(),
 }));
 
-const mocked = vi.mocked(applicationRepository);
+vi.mock('../../src/repositories/application.repository', () => ({
+  getApplicationsByVacancy: mocks.getApplicationsByVacancy,
+  getApplicationsByApplicant: mocks.getApplicationsByApplicant,
+  getApplicationById: mocks.getApplicationById,
+  createApplication: mocks.createApplication,
+  updateApplication: mocks.updateApplication,
+  deleteApplication: mocks.deleteApplication,
+}));
+
+import { ApplicationService } from '../../src/services/application.service';
 
 describe('ApplicationService', () => {
-  const service = new ApplicationService();
+  let service: ApplicationService;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    service = new ApplicationService();
   });
 
   it('getByVacancy filters by the vacancy id', async () => {
-    mocked.getApplicationsByVacancy.mockResolvedValue([]);
+    const items = [{ id: 1, vacancy_id: 4, applicant_id: 'u1', status: 'pending' }];
+    mocks.getApplicationsByVacancy.mockResolvedValue(items);
 
-    await expect(service.getByVacancy(4)).resolves.toEqual([]);
-    expect(mocked.getApplicationsByVacancy).toHaveBeenCalledWith(4);
+    const res = await service.getByVacancy(4);
+
+    expect(mocks.getApplicationsByVacancy).toHaveBeenCalledWith(4);
+    expect(res).toEqual(items);
   });
 
   it('getById returns the matching application', async () => {
-    mocked.getApplicationById.mockResolvedValue(undefined);
+    const item = { id: 2, vacancy_id: 4, applicant_id: 'u1', status: 'pending' };
+    mocks.getApplicationById.mockResolvedValue(item);
 
-    await expect(service.getById(9)).resolves.toBeUndefined();
-    expect(mocked.getApplicationById).toHaveBeenCalledWith(9);
+    const res = await service.getById(2);
+
+    expect(mocks.getApplicationById).toHaveBeenCalledWith(2);
+    expect(res).toEqual(item);
   });
 
   it('create maps the DTO to the repository snake_case shape', async () => {
-    mocked.createApplication.mockResolvedValue({} as never);
+    const created = { id: 3, vacancy_id: 5, applicant_id: 'u2', status: 'pending' };
+    mocks.createApplication.mockResolvedValue(created);
 
-    await service.create({
-      vacancyId: 4,
-      applicantId: 'profile-1',
+    const res = await service.create({
+      vacancyId: 5,
+      applicantId: 'u2',
       status: 'pending',
-      message: 'I am interested',
+      message: 'Me interesa colaborar',
       reviewedBy: 'admin-1',
     });
 
-    expect(mocked.createApplication).toHaveBeenCalledWith({
-      vacancy_id: 4,
-      applicant_id: 'profile-1',
+    expect(mocks.createApplication).toHaveBeenCalledWith({
+      vacancy_id: 5,
+      applicant_id: 'u2',
       status: 'pending',
-      message: 'I am interested',
+      message: 'Me interesa colaborar',
       reviewed_by: 'admin-1',
     });
+    expect(res).toEqual(created);
   });
 
   it('create keeps reviewedBy optional', async () => {
-    mocked.createApplication.mockResolvedValue({} as never);
+    mocks.createApplication.mockResolvedValue({ id: 4 });
 
     await service.create({
-      vacancyId: 4,
-      applicantId: 'profile-1',
+      vacancyId: 5,
+      applicantId: 'u2',
       status: 'pending',
-      message: 'I am interested',
+      message: 'Hola',
     });
 
-    expect(mocked.createApplication).toHaveBeenCalledWith(
-      expect.objectContaining({ reviewed_by: undefined })
-    );
+    expect(mocks.createApplication).toHaveBeenCalledWith({
+      vacancy_id: 5,
+      applicant_id: 'u2',
+      status: 'pending',
+      message: 'Hola',
+      reviewed_by: undefined,
+    });
   });
 
   it('update forwards the partial application to the repository', async () => {
-    const partial = { status: 'accepted' as const };
-    mocked.updateApplication.mockResolvedValue({} as never);
+    mocks.updateApplication.mockResolvedValue({ id: 2, status: 'accepted' });
 
-    await service.update(9, partial);
+    const res = await service.update(2, { status: 'accepted' });
 
-    expect(mocked.updateApplication).toHaveBeenCalledWith(9, partial);
+    expect(mocks.updateApplication).toHaveBeenCalledWith(2, { status: 'accepted' });
+    expect(res).toEqual({ id: 2, status: 'accepted' });
   });
 
   it('delete returns the repository result', async () => {
-    mocked.deleteApplication.mockResolvedValue(true);
+    mocks.deleteApplication.mockResolvedValue(true);
 
-    await expect(service.delete(9)).resolves.toBe(true);
-    expect(mocked.deleteApplication).toHaveBeenCalledWith(9);
+    const res = await service.delete(2);
+
+    expect(mocks.deleteApplication).toHaveBeenCalledWith(2);
+    expect(res).toBe(true);
   });
 
   it('propagates repository errors', async () => {
-    mocked.createApplication.mockRejectedValue(new Error('foreign key violation'));
+    mocks.getApplicationsByVacancy.mockRejectedValue(new Error('DB failure'));
 
-    await expect(
-      service.create({
-        vacancyId: 4,
-        applicantId: 'profile-1',
-        status: 'pending',
-        message: 'hi',
-      })
-    ).rejects.toThrow('foreign key violation');
+    await expect(service.getByVacancy(1)).rejects.toThrow('DB failure');
   });
 
   it('obtiene postulaciones por aplicante', async () => {
-    const service = new ApplicationService();
-    await service.getByApplicant('user-123');
+    const items = [{ id: 1, vacancy_id: 2, applicant_id: 'user-123', status: 'pending' }];
+    mocks.getApplicationsByApplicant.mockResolvedValue(items);
+
+    const res = await service.getByApplicant('user-123');
+
+    expect(mocks.getApplicationsByApplicant).toHaveBeenCalledWith('user-123');
+    expect(res).toEqual(items);
   });
 });

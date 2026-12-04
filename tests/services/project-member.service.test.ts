@@ -1,60 +1,84 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ProjectMemberService } from '../../src/services/project-member.service';
-import * as projectMemberRepository from '../../src/repositories/project-member.repository';
 
-vi.mock('../../src/repositories/project-member.repository', () => ({
+const mocks = vi.hoisted(() => ({
   getProjectMembersByProject: vi.fn(),
+  getProjectMembersByProfile: vi.fn(),
   getProjectMemberByProjectAndProfile: vi.fn(),
   addProjectMember: vi.fn(),
   removeProjectMember: vi.fn(),
 }));
 
-const mocked = vi.mocked(projectMemberRepository);
+vi.mock('../../src/repositories/project-member.repository', () => ({
+  getProjectMembersByProject: mocks.getProjectMembersByProject,
+  getProjectMembersByProfile: mocks.getProjectMembersByProfile,
+  getProjectMemberByProjectAndProfile: mocks.getProjectMemberByProjectAndProfile,
+  addProjectMember: mocks.addProjectMember,
+  removeProjectMember: mocks.removeProjectMember,
+}));
+
+import { ProjectMemberService } from '../../src/services/project-member.service';
 
 describe('ProjectMemberService', () => {
-  const service = new ProjectMemberService();
+  let service: ProjectMemberService;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    service = new ProjectMemberService();
   });
 
   it('getByProject returns the members of a project', async () => {
-    mocked.getProjectMembersByProject.mockResolvedValue([]);
+    const members = [{ project_id: 1, profile_id: 'u1', joined_at: '2026-01-01' }];
+    mocks.getProjectMembersByProject.mockResolvedValue(members);
 
-    await expect(service.getByProject(1)).resolves.toEqual([]);
-    expect(mocked.getProjectMembersByProject).toHaveBeenCalledWith(1);
+    const res = await service.getByProject(1);
+
+    expect(mocks.getProjectMembersByProject).toHaveBeenCalledWith(1);
+    expect(res).toEqual(members);
   });
 
   it('getByProjectAndProfile looks up a single membership', async () => {
-    mocked.getProjectMemberByProjectAndProfile.mockResolvedValue(undefined);
+    const member = { project_id: 1, profile_id: 'u1', joined_at: '2026-01-01' };
+    mocks.getProjectMemberByProjectAndProfile.mockResolvedValue(member);
 
-    await expect(service.getByProjectAndProfile(1, 'profile-1')).resolves.toBeUndefined();
-    expect(mocked.getProjectMemberByProjectAndProfile).toHaveBeenCalledWith(1, 'profile-1');
+    const res = await service.getByProjectAndProfile(1, 'u1');
+
+    expect(mocks.getProjectMemberByProjectAndProfile).toHaveBeenCalledWith(1, 'u1');
+    expect(res).toEqual(member);
   });
 
   it('addMember forwards the project and profile ids', async () => {
-    mocked.addProjectMember.mockResolvedValue({} as never);
+    const member = { project_id: 1, profile_id: 'u2', joined_at: '2026-01-02' };
+    mocks.addProjectMember.mockResolvedValue(member);
 
-    await service.addMember(1, 'profile-1');
+    const res = await service.addMember(1, 'u2');
 
-    expect(mocked.addProjectMember).toHaveBeenCalledWith(1, 'profile-1');
+    expect(mocks.addProjectMember).toHaveBeenCalledWith(1, 'u2');
+    expect(res).toEqual(member);
   });
 
   it('removeMember forwards the project and profile ids', async () => {
-    mocked.removeProjectMember.mockResolvedValue(undefined);
+    const member = { project_id: 1, profile_id: 'u2', joined_at: '2026-01-02', left_at: '2026-02-01' };
+    mocks.removeProjectMember.mockResolvedValue(member);
 
-    await expect(service.removeMember(1, 'profile-1')).resolves.toBeUndefined();
-    expect(mocked.removeProjectMember).toHaveBeenCalledWith(1, 'profile-1');
+    const res = await service.removeMember(1, 'u2');
+
+    expect(mocks.removeProjectMember).toHaveBeenCalledWith(1, 'u2');
+    expect(res).toEqual(member);
   });
 
   it('propagates repository errors', async () => {
-    mocked.addProjectMember.mockRejectedValue(new Error('member already exists'));
+    mocks.getProjectMembersByProject.mockRejectedValue(new Error('DB failure'));
 
-    await expect(service.addMember(1, 'profile-1')).rejects.toThrow('member already exists');
+    await expect(service.getByProject(1)).rejects.toThrow('DB failure');
   });
 
   it('obtiene membresías por perfil', async () => {
-    const service = new ProjectMemberService();
-    await service.getByProfile('user-123');
+    const members = [{ project_id: 1, profile_id: 'user-123', joined_at: '2026-01-01' }];
+    mocks.getProjectMembersByProfile.mockResolvedValue(members);
+
+    const res = await service.getByProfile('user-123');
+
+    expect(mocks.getProjectMembersByProfile).toHaveBeenCalledWith('user-123');
+    expect(res).toEqual(members);
   });
 });
