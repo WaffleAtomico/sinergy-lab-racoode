@@ -3,6 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   getProfileById: vi.fn(),
+  headers: vi.fn(),
+}));
+
+vi.mock('next/headers', () => ({
+  headers: mocks.headers,
 }));
 
 vi.mock('../src/lib/supabase/server', () => ({
@@ -13,7 +18,12 @@ vi.mock('../src/repositories/profile.repository', () => ({
   getProfileById: mocks.getProfileById,
 }));
 
-import { getAuthContext } from '../src/lib/auth';
+import {
+  getAuthenticatedUser,
+  getAuthContext,
+  unauthorized,
+  forbidden,
+} from '../src/lib/auth';
 
 const profile = {
   id: 'user-1',
@@ -29,6 +39,7 @@ const profile = {
 describe('getAuthContext', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.headers.mockRejectedValue(new Error('Outside request context'));
   });
 
   it('returns the user and profile for a valid token', async () => {
@@ -66,5 +77,33 @@ describe('getAuthContext', () => {
     mocks.getProfileById.mockResolvedValue(undefined);
 
     await expect(getAuthContext()).resolves.toBeNull();
+  });
+
+  it('extrae el token Bearer desde headers y cubre respuestas 401/403', async () => {
+    mocks.headers.mockResolvedValueOnce(
+      new Headers({ authorization: 'Bearer mi-token-jwt' })
+    );
+    mocks.getUser.mockResolvedValueOnce({
+      data: { user: { id: 'user-bearer' } },
+      error: null,
+    });
+
+    const authUser = await getAuthenticatedUser();
+    expect(mocks.getUser).toHaveBeenCalledWith('mi-token-jwt');
+    expect(authUser).toEqual({ userId: 'user-bearer', email: '' });
+
+    // Header sin prefijo Bearer
+    mocks.headers.mockResolvedValueOnce(
+      new Headers({ authorization: 'Basic abc' })
+    );
+    mocks.getUser.mockResolvedValueOnce({
+      data: { user: null },
+      error: null,
+    });
+    expect(await getAuthenticatedUser()).toBeNull();
+
+    // Helpers unauthorized y forbidden
+    expect(unauthorized().status).toBe(401);
+    expect(forbidden().status).toBe(403);
   });
 });

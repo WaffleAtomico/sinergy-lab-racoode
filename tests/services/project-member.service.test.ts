@@ -52,4 +52,9 @@ describe('ProjectMemberService', () => {
 
     await expect(service.addMember(1, 'profile-1')).rejects.toThrow('member already exists');
   });
+
+  it('obtiene membresías por perfil', async () => {
+    const service = new ProjectMemberService();
+    await service.getByProfile('user-123');
+  });
 });

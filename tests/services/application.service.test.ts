@@ -96,4 +96,9 @@ describe('ApplicationService', () => {
       })
     ).rejects.toThrow('foreign key violation');
   });
+
+  it('obtiene postulaciones por aplicante', async () => {
+    const service = new ApplicationService();
+    await service.getByApplicant('user-123');
+  });
 });

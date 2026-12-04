@@ -97,4 +97,31 @@ describe('VacancyService', () => {
 
     await expect(service.getById(1)).rejects.toThrow('timeout');
   });
+
+  it('cubre create con todos los campos opcionales y valores por defecto', async () => {
+    const service = new VacancyService();
+
+    // 1. Con todos los campos opcionales informados
+    await service.create({
+      projectId: 10,
+      careerId: 3,
+      title: 'Frontend Dev',
+      description: 'React + TS',
+      positionsTotal: 2,
+      hoursPerWeek: 12,
+      collaborationType: 'paid',
+      isUrgent: true,
+      status: 'closed',
+    });
+
+    // 2. Con valores por defecto (sin careerId ni opcionales)
+    await service.create({
+      projectId: 10,
+      title: 'Backend Dev',
+      description: 'Node.js',
+    });
+
+    // 3. Consulta por proyecto
+    await service.getByProject(10);
+  });
 });

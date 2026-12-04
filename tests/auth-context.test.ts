@@ -310,4 +310,68 @@ describe('AuthContext', () => {
     });
     expect(okRes).toEqual({ ok: true });
   });
+
+  it('cubre errores de getSession, registro sin token y fallback de mensaje', async () => {
+    const cleanups: Array<() => void> = [];
+    effectRunner = (fn) => {
+      const cleanup = fn();
+      if (typeof cleanup === 'function') cleanups.push(cleanup);
+    };
+
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.getSessionMock.mockRejectedValueOnce(new Error('Fallo getSession'));
+
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    let captured!: ReturnType<typeof useAuth>;
+    function Consumer() {
+      captured = useAuth();
+      return null;
+    }
+
+    renderToStaticMarkup(el(AuthProvider, null, el(Consumer, null)));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // 1. register sin token de sesión (confirmación de correo pendiente)
+    mocks.signUpMock.mockResolvedValueOnce({
+      data: { user: { id: 'user-no-tok' }, session: null },
+      error: null,
+    });
+    const noTokenReg = await captured.register({
+      email: 'pendiente@iteso.mx',
+      password: '123',
+      full_name: 'Pendiente',
+      career_id: 1,
+      semester: 2,
+    });
+    expect(noTokenReg.ok).toBe(false);
+    expect(noTokenReg.error).toContain('Confirm email');
+
+    // 2. register con fallo en API sin campo "message" (usa fallback)
+    mocks.signUpMock.mockResolvedValueOnce({
+      data: { user: { id: 'user-err' }, session: { access_token: 'tok-err' } },
+      error: null,
+    });
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({}),
+    });
+    const fallbackErrReg = await captured.register({
+      email: 'err@iteso.mx',
+      password: '123',
+      full_name: 'Error',
+      career_id: 1,
+      semester: 2,
+    });
+    expect(fallbackErrReg).toEqual({
+      ok: false,
+      error:
+        'Cuenta creada en Auth, pero falló al guardar el perfil en la base de datos.',
+    });
+
+    consoleSpy.mockRestore();
+    cleanups.forEach((fn) => fn());
+  });
 });

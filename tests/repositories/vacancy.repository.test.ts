@@ -7,7 +7,7 @@ import {
   deleteVacancy,
 } from '../../src/repositories/vacancy.repository';
 import { createQuery, silenceConsoleError } from '../helpers/supabase-query';
-
+import { db } from '../../src/lib/supabase';
 const { mockFrom } = vi.hoisted(() => ({ mockFrom: vi.fn() }));
 
 vi.mock('../../src/lib/supabase', () => ({
@@ -153,5 +153,56 @@ describe('vacancy.repository', () => {
     mockFrom.mockReturnValue(query);
 
     await expect(deleteVacancy(1)).rejects.toEqual(error);
+  });
+
+  it('elimina una vacante, detecta conflicto FK (23503) y propaga otros errores', async () => {
+    // 1. Eliminación exitosa -> true
+    vi.mocked(db.from).mockReturnValueOnce({
+      delete: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: { id: 1 }, error: null }),
+          }),
+        }),
+      }),
+    } as never);
+    expect(await deleteVacancy(1)).toBe(true);
+
+    // 2. Vacante inexistente -> false
+    vi.mocked(db.from).mockReturnValueOnce({
+      delete: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          }),
+        }),
+      }),
+    } as never);
+    expect(await deleteVacancy(999)).toBe(false);
+
+    // 3. Conflicto de llave foránea (código 23503) -> 'conflict'
+    vi.mocked(db.from).mockReturnValueOnce({
+      delete: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: { code: '23503' } }),
+          }),
+        }),
+      }),
+    } as never);
+    expect(await deleteVacancy(2)).toBe('conflict');
+
+    // 4. Otro error de BD -> lanza excepción
+    const dbError = new Error('Unexpected DB failure');
+    vi.mocked(db.from).mockReturnValueOnce({
+      delete: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: dbError }),
+          }),
+        }),
+      }),
+    } as never);
+    await expect(deleteVacancy(3)).rejects.toThrow('Unexpected DB failure');
   });
 });
