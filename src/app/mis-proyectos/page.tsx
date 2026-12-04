@@ -30,15 +30,19 @@ export default function MisProyectosPage() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user?.id) {
-      setLoading(false);
-      return;
-    }
-
-    const userId = user.id;
     let active = true;
 
     async function loadData() {
+      await Promise.resolve();
+      if (!active) return;
+
+      if (!user?.id) {
+        setLoading(false);
+        return;
+      }
+
+      const userId = user.id;
+
       try {
         setLoading(true);
         const [projRes, memRes] = await Promise.all([

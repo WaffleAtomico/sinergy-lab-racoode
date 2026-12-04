@@ -14,15 +14,27 @@ const mocks = vi.hoisted(() => {
     (...args: unknown[]) => { update: typeof updateMock }
   >(() => ({ update: updateMock }));
 
+  const supabaseClientMock = {
+    auth: {
+      getSession: vi.fn(),
+      onAuthStateChange: vi.fn(),
+      signInWithPassword: vi.fn(),
+      signUp: vi.fn(),
+      signOut: vi.fn(),
+    },
+    from: fromMock,
+  };
+
   return {
-    getSessionMock: vi.fn(),
-    onAuthStateChangeMock: vi.fn(),
-    signInWithPasswordMock: vi.fn(),
-    signUpMock: vi.fn(),
-    signOutMock: vi.fn(),
+    getSessionMock: supabaseClientMock.auth.getSession,
+    onAuthStateChangeMock: supabaseClientMock.auth.onAuthStateChange,
+    signInWithPasswordMock: supabaseClientMock.auth.signInWithPassword,
+    signUpMock: supabaseClientMock.auth.signUp,
+    signOutMock: supabaseClientMock.auth.signOut,
     eqMock,
     updateMock,
     fromMock,
+    supabaseClientMock,
   };
 });
 
@@ -56,17 +68,12 @@ vi.mock('react', async () => {
   };
 });
 
+vi.mock('../src/lib/supabase/client', () => ({
+  createClient: () => mocks.supabaseClientMock,
+}));
+
 vi.mock('../src/lib/supabase', () => ({
-  db: {
-    auth: {
-      getSession: mocks.getSessionMock,
-      onAuthStateChange: mocks.onAuthStateChangeMock,
-      signInWithPassword: mocks.signInWithPasswordMock,
-      signUp: mocks.signUpMock,
-      signOut: mocks.signOutMock,
-    },
-    from: mocks.fromMock,
-  },
+  db: mocks.supabaseClientMock,
 }));
 
 import { AuthProvider, useAuth } from '../src/context/AuthContext';

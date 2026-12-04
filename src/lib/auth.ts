@@ -19,11 +19,17 @@ export interface AuthenticatedUser {
 
 export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> {
   const supabase = await createClient();
-  const headerStore = await headers();
-  const authHeader = headerStore.get('authorization');
-  const bearerToken = authHeader?.startsWith('Bearer ')
-    ? authHeader.slice(7).trim()
-    : undefined;
+
+  let bearerToken: string | undefined;
+  try {
+    const headerStore = await headers();
+    const authHeader = headerStore.get('authorization');
+    bearerToken = authHeader?.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : undefined;
+  } catch {
+    bearerToken = undefined;
+  }
 
   const { data: userData, error: userError } = bearerToken
     ? await supabase.auth.getUser(bearerToken)

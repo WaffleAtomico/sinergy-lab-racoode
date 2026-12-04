@@ -24,6 +24,8 @@ export default function NotificacionesPage() {
   const [soloNoLeidas, setSoloNoLeidas] = useState(false);
 
   const cargarNotificaciones = useCallback(async () => {
+    await Promise.resolve();
+
     if (!user?.id) {
       setNotificaciones([]);
       setLoading(false);
@@ -42,7 +44,7 @@ export default function NotificacionesPage() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user]);
 
   useEffect(() => {
     if (!authLoading) {

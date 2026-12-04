@@ -65,6 +65,8 @@ function DetalleProyectoContent() {
 
   const cargarTodo = useCallback(async () => {
     if (!id) return;
+    await Promise.resolve();
+
     try {
       setLoading(true);
       setNotFound(false);
@@ -433,7 +435,7 @@ function DetalleProyectoContent() {
                   type="checkbox"
                   checked={vacIsUrgent}
                   onChange={(e) => setVacIsUrgent(e.target.checked)}
-                  className="w-4 h-4 accent-purple-500 cursor-pointer"
+                  className="w-4 h-4 accent-purple-500"
                 />
                 <label
                   htmlFor="vac-urgent"
@@ -457,12 +459,12 @@ function DetalleProyectoContent() {
                 rows={3}
                 value={vacDescripcion}
                 onChange={(e) => setVacDescripcion(e.target.value)}
-                placeholder="Describe qué hará la persona en este rol y qué habilidades buscas..."
+                placeholder="Describe las responsabilidades, tecnologías y entregables esperados..."
                 className="px-3.5 py-2.5 bg-[#130e66] rounded-xl border border-indigo-300/25 text-amber-50 text-sm focus:outline-none focus:border-purple-500 resize-none"
               />
             </div>
 
-            <div className="flex justify-end gap-3 pt-1">
+            <div className="flex justify-end gap-3">
               <Button
                 type="button"
                 variant="secondary"
@@ -471,7 +473,12 @@ function DetalleProyectoContent() {
               >
                 Cancelar
               </Button>
-              <Button type="submit" variant="primary" size="sm" disabled={creandoVacante}>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={creandoVacante}
+              >
                 {creandoVacante ? 'Publicando...' : 'Publicar Vacante'}
               </Button>
             </div>
@@ -480,37 +487,34 @@ function DetalleProyectoContent() {
 
         {vacantes.length === 0 ? (
           <div className="p-8 bg-[#09064a] rounded-2xl border border-indigo-300/20 text-center text-amber-50/70 text-sm">
-            {puedePublicarVacantes
-              ? 'Aún no has publicado vacantes para este proyecto. Haz clic en "+ Publicar Vacante" para comenzar a reclutar.'
-              : 'Este proyecto aún no tiene vacantes publicadas.'}
+            Este proyecto aún no tiene vacantes publicadas.
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {vacantes.map((vacante) => {
-              const careerName =
-                carreras.find((c) => c.id === vacante.career_id)?.name ||
-                'Multidisciplinario';
-              const reqTags = [
-                `${vacante.positions_total} lugar(es)`,
-                vacante.collaboration_type === 'paid'
-                  ? 'Remunerado'
-                  : 'Voluntariado',
-                ...(vacante.is_urgent ? ['Urgente'] : []),
-              ];
-
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {vacantes.map((vac) => {
+              const carreraObj = carreras.find((c) => c.id === vac.career_id);
               return (
                 <VacancyCard
-                  key={vacante.id}
-                  id={vacante.id}
-                  rol={vacante.title}
+                  key={vac.id}
+                  id={vac.id}
+                  rol={vac.title}
                   proyecto={proyecto.title}
+                  area={carreraObj?.name || 'Colaboración'}
+                  modalidad={
+                    vac.collaboration_type === 'paid'
+                      ? 'Remunerado • Campus ITESO'
+                      : 'Voluntariado • Campus ITESO'
+                  }
+                  dedicacion={`${vac.hours_per_week} hrs / semana`}
+                  requisitos={[
+                    `${vac.positions_total} ${
+                      vac.positions_total === 1 ? 'lugar' : 'lugares'
+                    }`,
+                    ...(vac.is_urgent ? ['Urgente'] : []),
+                  ]}
+                  estado={(vac.status || 'ABIERTA').toUpperCase()}
                   lider={liderNombre}
-                  area={careerName}
-                  modalidad="Campus ITESO"
-                  dedicacion={`${vacante.hours_per_week} hrs / semana`}
-                  descripcion={vacante.description}
-                  requisitos={reqTags}
-                  estado={vacante.status === 'open' ? 'ABIERTA' : 'CERRADA'}
+                  descripcion={vac.description}
                 />
               );
             })}

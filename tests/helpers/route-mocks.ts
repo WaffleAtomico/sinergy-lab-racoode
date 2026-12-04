@@ -1,6 +1,9 @@
 import { vi } from 'vitest';
 
-export const authMock = { getAuthContext: vi.fn() };
+export const authMock = {
+  getAuthContext: vi.fn(),
+  getAuthenticatedUser: vi.fn(),
+};
 
 export const serviceMock = {
   getAll: vi.fn(),
@@ -15,6 +18,7 @@ vi.mock('@/src/lib/auth', async () => {
   const { NextResponse } = await import('next/server');
   return {
     getAuthContext: authMock.getAuthContext,
+    getAuthenticatedUser: authMock.getAuthenticatedUser,
     unauthorized: () => NextResponse.json({ message: 'Unauthorized' }, { status: 401 }),
     forbidden: () => NextResponse.json({ message: 'Forbidden' }, { status: 403 }),
   };
