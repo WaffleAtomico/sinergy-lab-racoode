@@ -194,6 +194,50 @@ describe('PATCH and DELETE /api/vacancies', () => {
     expect(response.status).toBe(200);
     expect(vacancyRepository.deleteVacancy).toHaveBeenCalledWith(2);
   });
+
+
+  it('returns 409 when the vacancy has related records', async () => {
+    vi.mocked(vacancyRepository.deleteVacancy)
+      .mockResolvedValueOnce('conflict');
+
+    const response = await vacanciesRoute.DELETE(
+      request('/api/vacancies?id=4', 'DELETE')
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      message: 'Cannot delete vacancy with related records',
+    });
+  });
+
+  it('returns 404 when the vacancy does not exist', async () => {
+    vi.mocked(vacancyRepository.deleteVacancy)
+      .mockResolvedValueOnce(false);
+
+    const response = await vacanciesRoute.DELETE(
+      request('/api/vacancies?id=99', 'DELETE')
+    );
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      message: 'Vacancy not found',
+    });
+  });
+
+  it('returns 500 when an unexpected error occurs', async () => {
+    vi.mocked(vacancyRepository.deleteVacancy)
+      .mockRejectedValueOnce(new Error('Database error'));
+
+    const response = await vacanciesRoute.DELETE(
+      request('/api/vacancies?id=4', 'DELETE')
+    );
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({
+      message: 'Internal server error',
+    });
+  });
+
 });
 
 describe('PATCH /api/profiles', () => {
