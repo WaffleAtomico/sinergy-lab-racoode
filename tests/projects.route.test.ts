@@ -2,6 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { authMock, serviceMock, student, admin } from './helpers/route-mocks';
 
+vi.mock('../src/lib/supabase', () => ({
+  db: {
+    from: vi.fn(),
+  },
+}));
+
 vi.mock('../src/services/project.service', () => ({
   ProjectService: vi.fn(function () {
     return serviceMock;

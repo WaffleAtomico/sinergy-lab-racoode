@@ -1,9 +1,20 @@
-import { Application } from '../repositories/application.repository';
-import { getApplicationsByVacancy, getApplicationById, createApplication, updateApplication, deleteApplication } from '../repositories/application.repository';
+import {
+  Application,
+  getApplicationsByVacancy,
+  getApplicationsByApplicant,
+  getApplicationById,
+  createApplication,
+  updateApplication,
+  deleteApplication,
+} from '../repositories/application.repository';
 
 export class ApplicationService {
   async getByVacancy(vacancyId: number): Promise<Application[]> {
     return getApplicationsByVacancy(vacancyId);
+  }
+
+  async getByApplicant(applicantId: string): Promise<Application[]> {
+    return getApplicationsByApplicant(applicantId);
   }
 
   async getById(id: number): Promise<Application | undefined> {

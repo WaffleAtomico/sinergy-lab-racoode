@@ -15,19 +15,28 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = request.nextUrl;
     const projectId = searchParams.get('projectId');
+    const profileId =
+      searchParams.get('profile_id') ||
+      searchParams.get('profileId') ||
+      searchParams.get('user_id');
 
-    if (!projectId) {
-      return NextResponse.json(
-        { message: 'projectId query parameter is required' },
-        { status: 400 }
-      );
+    if (projectId) {
+      const members = await projectMemberService.getByProject(Number(projectId));
+      return NextResponse.json(members);
     }
 
-    const members = await projectMemberService.getByProject(
-      Number(projectId)
-    );
+    if (profileId) {
+      if (!isValidUuid(profileId)) {
+        return invalidIdResponse('Valid profileId query parameter is required');
+      }
+      const projects = await projectMemberService.getByProfile(profileId);
+      return NextResponse.json(projects);
+    }
 
-    return NextResponse.json(members);
+    return NextResponse.json(
+      { message: 'projectId or profile_id query parameter is required' },
+      { status: 400 }
+    );
   } catch (error) {
     return internalServerError(
       'Error fetching project members:',

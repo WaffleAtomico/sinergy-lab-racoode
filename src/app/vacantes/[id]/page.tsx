@@ -1,46 +1,58 @@
 'use client';
 
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Button } from '../../../components/Button';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { useAuth } from '../../../context/AuthContext';
-import { db } from '../../../lib/supabase';
+import { createClient } from '../../../lib/supabase/client';
 
 interface SavedCV {
   nombre: string;
   url?: string;
 }
 
-const VACANTES_DATA = [
-  {
-    id: '1',
-    rol: 'Desarrollador Frontend (React / Tailwind)',
-    proyectoId: '1',
-    proyecto: 'BioCampus: Monitor Sensorial de Microclimas ITESO',
-    lider: 'Andrea Morales',
-    area: 'Desarrollo',
-    modalidad: 'Híbrido • Campus ITESO',
-    dedicacion: '6 hrs / semana',
-    estado: 'ABIERTA',
-    descripcion:
-      'Buscamos un estudiante interesado en desarrollo web para construir el dashboard de visualización de mapas térmicos y gráficas históricas de los sensores ambientales instalados en el campus.',
-    responsabilidades: [
-      'Implementar componentes reutilizables con React y Tailwind CSS.',
-      'Consumir endpoints REST con datos de los sensores en tiempo real.',
-      'Colaborar con el equipo de diseño UI/UX para asegurar responsividad.',
-    ],
-    requisitos: ['React', 'Tailwind CSS', 'Consumo de APIs REST', 'Git'],
-  },
-];
+interface VacanteDetalle {
+  id: string;
+  rol: string;
+  proyectoId: string;
+  proyecto: string;
+  lider: string;
+  area: string;
+  modalidad: string;
+  dedicacion: string;
+  estado: string;
+  descripcion: string;
+  responsabilidades: string[];
+  requisitos: string[];
+}
+
+function normalizeList(raw: unknown, fallback: string[]): string[] {
+  if (Array.isArray(raw)) {
+    const items = raw.map((item) => String(item).trim()).filter(Boolean);
+    return items.length > 0 ? items : fallback;
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    const items = raw
+      .split(/\r?\n|,|;/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+    return items.length > 0 ? items : fallback;
+  }
+  return fallback;
+}
 
 function DetalleVacanteContent() {
   const params = useParams();
   const { user, accessToken } = useAuth();
+  const supabase = useMemo(() => createClient(), []);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const id = String(params?.id ?? '1');
-  const vacante = VACANTES_DATA.find((v) => v.id === id) ?? VACANTES_DATA[0];
+  const id = String(params?.id ?? '');
+
+  const [vacante, setVacante] = useState<VacanteDetalle | null>(null);
+  const [loadingVacante, setLoadingVacante] = useState(true);
+  const [notFound, setNotFound] = useState(false);
 
   const [motivacion, setMotivacion] = useState('');
   const [portafolio, setPortafolio] = useState('');
@@ -55,6 +67,119 @@ function DetalleVacanteContent() {
   const [postulado, setPostulado] = useState(false);
 
   useEffect(() => {
+    if (!id) return;
+    let active = true;
+
+    async function loadVacante() {
+      setLoadingVacante(true);
+      setNotFound(false);
+
+      try {
+        const res = await fetch(`/api/vacancies?id=${encodeURIComponent(id)}`);
+        if (!res.ok) {
+          if (active) {
+            setVacante(null);
+            setNotFound(true);
+          }
+          return;
+        }
+
+        const raw = await res.json();
+        const item = raw?.data ?? raw;
+
+        if (!item || !item.id) {
+          if (active) {
+            setVacante(null);
+            setNotFound(true);
+          }
+          return;
+        }
+
+        const projectId = String(item.project_id ?? item.projectId ?? '');
+        let projectTitle = String(
+          item.project?.title ??
+            item.project_title ??
+            item.proyecto ??
+            (projectId ? `Proyecto #${projectId}` : 'Proyecto Sinergy Lab')
+        );
+        let leaderName = String(
+          item.leader_name ??
+            item.lider ??
+            item.project?.leader_name ??
+            'Líder de Proyecto'
+        );
+
+        if (projectId) {
+          try {
+            const projRes = await fetch(
+              `/api/projects?id=${encodeURIComponent(projectId)}`
+            );
+            if (projRes.ok) {
+              const projRaw = await projRes.json();
+              const proj = projRaw?.data ?? projRaw;
+              if (proj?.title) projectTitle = String(proj.title);
+              if (proj?.leader_name) leaderName = String(proj.leader_name);
+            }
+          } catch {
+            // Mantiene el título base si la consulta auxiliar de proyecto falla
+          }
+        }
+
+        const hours =
+          item.hours_per_week ?? item.weekly_hours ?? item.dedicacion;
+        const dedicacionLabel =
+          typeof hours === 'number'
+            ? `${hours} hrs / semana`
+            : String(hours || 'Horario flexible');
+
+        if (active) {
+          setVacante({
+            id: String(item.id),
+            rol: String(item.role_name ?? item.title ?? item.rol ?? 'Vacante'),
+            proyectoId: projectId,
+            proyecto: projectTitle,
+            lider: leaderName,
+            area: String(item.area ?? item.category ?? 'Colaboración'),
+            modalidad: String(item.modality ?? item.modalidad ?? 'Híbrido • Campus ITESO'),
+            dedicacion: dedicacionLabel,
+            estado: String(item.status ?? item.estado ?? 'ABIERTA').toUpperCase(),
+            descripcion: String(
+              item.description ??
+                item.descripcion ??
+                'Vacante disponible para colaborar dentro del equipo de Sinergy Lab.'
+            ),
+            responsabilidades: normalizeList(
+              item.responsibilities ?? item.responsabilidades,
+              [
+                'Colaborar activamente con el equipo en los entregables del proyecto.',
+                'Participar en las reuniones de seguimiento semanales.',
+              ]
+            ),
+            requisitos: normalizeList(
+              item.requirements ?? item.skills ?? item.requisitos,
+              ['Trabajo en equipo', 'Compromiso semanal']
+            ),
+          });
+        }
+      } catch {
+        if (active) {
+          setVacante(null);
+          setNotFound(true);
+        }
+      } finally {
+        if (active) {
+          setLoadingVacante(false);
+        }
+      }
+    }
+
+    void loadVacante();
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  useEffect(() => {
     let active = true;
 
     async function syncProfileCv() {
@@ -66,7 +191,7 @@ function DetalleVacanteContent() {
         const publicUrl =
           rawPath.startsWith('http://') || rawPath.startsWith('https://')
             ? rawPath
-            : db.storage.from('cvs').getPublicUrl(rawPath).data.publicUrl;
+            : supabase.storage.from('cvs').getPublicUrl(rawPath).data.publicUrl;
         const nombre = rawPath.split('/').pop() || 'CV_Perfil.pdf';
 
         setCvPerfil({ nombre, url: publicUrl });
@@ -91,7 +216,7 @@ function DetalleVacanteContent() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, supabase]);
 
   const handleArchivoNuevo = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -107,7 +232,7 @@ function DetalleVacanteContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!motivacion.trim()) return;
+    if (!motivacion.trim() || !vacante) return;
 
     if (!cvFinalNombre) {
       setErrorCV('Por favor selecciona el CV de tu perfil o sube un archivo.');
@@ -121,42 +246,94 @@ function DetalleVacanteContent() {
       let cvStorageUrl = opcionCV === 'perfil' ? (cvPerfil?.url ?? '') : '';
 
       if (opcionCV === 'nuevo' && cvNuevoArchivo && user) {
-        const uploadPath = `${user.id}/app-${id}-${Date.now()}-${cvNuevoArchivo.name}`;
-        const { error: upErr } = await db.storage
+        const safeFileName = cvNuevoArchivo.name
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-zA-Z0-9._-]/g, '_');
+
+        const uploadPath = `${user.id}/app-${id}-${Date.now()}-${safeFileName}`;
+        const { error: upErr } = await supabase.storage
           .from('cvs')
-          .upload(uploadPath, cvNuevoArchivo, { upsert: true });
+          .upload(uploadPath, cvNuevoArchivo, {
+            contentType: cvNuevoArchivo.type || 'application/pdf',
+            upsert: true,
+          });
 
         if (!upErr) {
-          cvStorageUrl = db.storage
+          cvStorageUrl = supabase.storage
             .from('cvs')
             .getPublicUrl(uploadPath).data.publicUrl;
         }
       }
 
+      const fullMessage = [
+        motivacion.trim(),
+        disponibilidad.trim() ? `Disponibilidad: ${disponibilidad.trim()}` : '',
+        portafolio.trim() ? `Portafolio: ${portafolio.trim()}` : '',
+        cvStorageUrl
+          ? `CV: ${cvStorageUrl}`
+          : cvFinalNombre
+            ? `CV adjunto: ${cvFinalNombre}`
+            : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
       if (user) {
-        await fetch('/api/applications', {
+        const appRes = await fetch('/api/applications', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
           },
           body: JSON.stringify({
-            vacancy_id: Number(id) || id,
-            applicant_id: user.id,
-            motivation: motivacion.trim(),
-            portfolio_url: portafolio.trim() || null,
-            availability: disponibilidad.trim(),
-            cv_storage_path: cvStorageUrl || cvFinalNombre,
+            vacancyId: Number(id),
+            applicantId: user.id,
+            message: fullMessage,
           }),
         });
+
+        if (!appRes.ok) {
+          const errData = await appRes.json().catch(() => null);
+          setErrorCV(
+            errData?.message || 'No se pudo registrar tu postulación en el servidor.'
+          );
+          setSubmitting(false);
+          return;
+        }
       }
+
+      setPostulado(true);
     } catch {
-      // Mantiene confirmación fluida si el backend aún usa datos locales
+      setErrorCV('Ocurrió un error de conexión al enviar tu postulación.');
     } finally {
       setSubmitting(false);
-      setPostulado(true);
     }
   };
+
+  if (loadingVacante) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-12 pb-20 text-indigo-300 text-sm">
+        Cargando detalles de la vacante...
+      </div>
+    );
+  }
+
+  if (notFound || !vacante) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-16 pb-20 text-center flex flex-col items-center gap-4">
+        <h1 className="text-3xl font-['Lalezar'] uppercase tracking-wider text-amber-50">
+          Vacante no encontrada
+        </h1>
+        <p className="text-amber-50/75 text-sm">
+          No encontramos la vacante solicitada en la base de datos.
+        </p>
+        <Button href="/vacantes" variant="primary" size="md">
+          Volver a Vacantes
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-16 sm:pb-20 flex flex-col gap-8">
@@ -225,15 +402,17 @@ function DetalleVacanteContent() {
                 </span>
               ))}
             </div>
-            <div className="pt-2">
-              <Button
-                href={`/proyectos/${vacante.proyectoId}`}
-                variant="secondary"
-                size="sm"
-              >
-                Ver Detalle del Proyecto
-              </Button>
-            </div>
+            {vacante.proyectoId && (
+              <div className="pt-2">
+                <Button
+                  href={`/proyectos/${vacante.proyectoId}`}
+                  variant="secondary"
+                  size="sm"
+                >
+                  Ver Detalle del Proyecto
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </section>

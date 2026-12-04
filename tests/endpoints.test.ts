@@ -25,6 +25,18 @@ vi.mock('../src/lib/auth', async (importOriginal) => {
   };
 });
 
+vi.mock('../src/lib/supabase', () => ({
+  db: {
+    from: vi.fn(),
+  },
+}));
+
+vi.mock('../src/lib/supabase', () => ({
+  db: {
+    from: vi.fn(),
+  },
+}));
+
 vi.mock('../src/repositories/project.repository', () => ({
   getProjects: vi.fn(),
   getProjectById: vi.fn(),
@@ -34,6 +46,7 @@ vi.mock('../src/repositories/project.repository', () => ({
 }));
 
 vi.mock('../src/repositories/vacancy.repository', () => ({
+  getAllVacancies: vi.fn(),
   getVacanciesByProject: vi.fn(),
   getVacancyById: vi.fn(),
   createVacancy: vi.fn(),

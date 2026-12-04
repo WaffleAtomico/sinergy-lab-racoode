@@ -4,9 +4,10 @@ import {
   getProjectMemberByProjectAndProfile,
   addProjectMember,
   removeProjectMember,
+  getProjectMembersByProfile,
 } from '../../src/repositories/project-member.repository';
 import { createQuery, silenceConsoleError } from '../helpers/supabase-query';
-
+import { db } from '../../src/lib/supabase';
 const { mockFrom } = vi.hoisted(() => ({ mockFrom: vi.fn() }));
 
 vi.mock('../../src/lib/supabase', () => ({
@@ -113,5 +114,33 @@ describe('project-member.repository', () => {
     await expect(removeProjectMember(1, 'profile-1')).resolves.toBeUndefined();
 
     errorSpy.mockRestore();
+  });
+
+  it('obtiene membresías por perfil correctamente', async () => {
+    const mockMembers = [{ project_id: 1, profile_id: 'user-1', joined_at: '2026-01-01' }];
+    vi.mocked(db.from).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ data: mockMembers, error: null }),
+      }),
+    } as never);
+
+    const res = await getProjectMembersByProfile('user-1');
+    expect(res).toEqual(mockMembers);
+  });
+
+  it('retorna arreglo vacío si falla getProjectMembersByProfile o data es null', async () => {
+    vi.mocked(db.from).mockReturnValueOnce({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ data: null, error: new Error('DB error') }),
+      }),
+    } as never);
+    expect(await getProjectMembersByProfile('user-1')).toEqual([]);
+
+    vi.mocked(db.from).mockReturnValueOnce({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ data: null, error: null }),
+      }),
+    } as never);
+    expect(await getProjectMembersByProfile('user-1')).toEqual([]);
   });
 });

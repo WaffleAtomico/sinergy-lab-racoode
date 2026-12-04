@@ -1,58 +1,155 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { VacancyCard } from '../../components/VacancyCard';
 
-const AREAS = ['Todas', 'Desarrollo', 'Diseño UI/UX', 'Hardware / IoT', 'Datos / IA'];
+interface RawVacancy {
+  id: number;
+  project_id: number;
+  career_id?: number | null;
+  title: string;
+  description: string;
+  positions_total: number;
+  hours_per_week: number;
+  collaboration_type: string;
+  is_urgent: boolean;
+  status: string;
+}
 
-const VACANTES = [
-  {
-    id: 1,
-    rol: 'Desarrollador Frontend (React / Tailwind)',
-    proyecto: 'BioCampus: Monitor Sensorial de Microclimas ITESO',
-    lider: 'Andrea Morales',
-    area: 'Desarrollo',
-    modalidad: 'Híbrido • Campus ITESO',
-    dedicacion: '6 hrs / semana',
-    descripcion: 'Construir el dashboard de visualización de mapas térmicos y gráficas históricas de sensores.',
-    requisitos: ['React', 'Tailwind CSS', 'Consumo de APIs REST'],
-    estado: 'ABIERTA',
-  },
-  {
-    id: 2,
-    rol: 'Diseñador UI/UX',
-    proyecto: 'Rutas ITESO: Movilidad Compartida',
-    lider: 'Mateo Silva',
-    area: 'Diseño UI/UX',
-    modalidad: 'Remoto',
-    dedicacion: '5 hrs / semana',
-    descripcion: 'Diseñar flujos de reserva de viajes, sistema de reputación y pruebas de usabilidad con alumnos.',
-    requisitos: ['Figma', 'Prototipado', 'Design Systems'],
-    estado: 'ABIERTA',
-  },
-  {
-    id: 3,
-    rol: 'Ingeniero de Firmware / Microcontroladores',
-    proyecto: 'BioCampus: Monitor Sensorial de Microclimas ITESO',
-    lider: 'Carlos Ibarra',
-    area: 'Hardware / IoT',
-    modalidad: 'Presencial • Lab Electrónica',
-    dedicacion: '8 hrs / semana',
-    descripcion: 'Programar nodos ESP32 con lectura de sensores ambientales y transmisión MQTT de bajo consumo.',
-    requisitos: ['C / C++', 'ESP32', 'Electrónica básica'],
-    estado: 'ABIERTA',
-  },
-];
+interface RawProject {
+  id: number;
+  title: string;
+  created_by?: string;
+  moderation_status?: string;
+}
+
+interface RawCareer {
+  id: number;
+  name: string;
+}
+
+interface RawProfile {
+  id: string;
+  full_name?: string;
+}
 
 export default function VacantesPage() {
   const [areaActiva, setAreaActiva] = useState('Todas');
   const [busqueda, setBusqueda] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [vacantes, setVacantes] = useState<
+    Array<{
+      id: number;
+      rol: string;
+      proyecto: string;
+      lider: string;
+      area: string;
+      modalidad: string;
+      dedicacion: string;
+      descripcion: string;
+      requisitos: string[];
+      estado: string;
+    }>
+  >([]);
 
-  const vacantesFiltradas = VACANTES.filter((v) => {
+  useEffect(() => {
+    let active = true;
+
+    async function cargarVacantes() {
+      try {
+        setLoading(true);
+        const [vacRes, projRes, carRes, profRes] = await Promise.all([
+          fetch('/api/vacancies'),
+          fetch('/api/projects?limit=100'),
+          fetch('/api/careers').catch(() => null),
+          fetch('/api/profiles?limit=200').catch(() => null),
+        ]);
+
+        if (!active) return;
+
+        const vacData: RawVacancy[] = vacRes.ok ? await vacRes.json() : [];
+        const projData: RawProject[] = projRes.ok ? await projRes.json() : [];
+        const carData: RawCareer[] =
+          carRes && carRes.ok ? await carRes.json() : [];
+        const profData: RawProfile[] =
+          profRes && profRes.ok ? await profRes.json() : [];
+
+        const projectsMap = new Map<number, RawProject>();
+        if (Array.isArray(projData)) {
+          projData.forEach((p) => projectsMap.set(Number(p.id), p));
+        }
+
+        const careersMap = new Map<number, string>();
+        if (Array.isArray(carData)) {
+          carData.forEach((c) => careersMap.set(Number(c.id), c.name));
+        }
+
+        const profilesMap = new Map<string, string>();
+        if (Array.isArray(profData)) {
+          profData.forEach((p) => {
+            if (p.id && p.full_name) profilesMap.set(p.id, p.full_name);
+          });
+        }
+
+        const abiertas = (Array.isArray(vacData) ? vacData : []).filter(
+          (v) => (v.status || 'open').toLowerCase() === 'open'
+        );
+
+        const mapeadas = abiertas.map((v) => {
+          const proj = projectsMap.get(Number(v.project_id));
+          const liderNombre =
+            (proj?.created_by && profilesMap.get(proj.created_by)) ||
+            'Líder RACOODE';
+          const areaNombre =
+            (v.career_id && careersMap.get(Number(v.career_id))) ||
+            'Multidisciplinario';
+
+          const requisitos = [
+            `${v.positions_total} lugar(es)`,
+            v.collaboration_type === 'paid' ? 'Remunerado' : 'Voluntariado',
+            ...(v.is_urgent ? ['Urgente'] : []),
+          ];
+
+          return {
+            id: v.id,
+            rol: v.title,
+            proyecto: proj?.title || `Proyecto #${v.project_id}`,
+            lider: liderNombre,
+            area: areaNombre,
+            modalidad: 'Campus ITESO',
+            dedicacion: `${v.hours_per_week} hrs / semana`,
+            descripcion: v.description,
+            requisitos,
+            estado: 'ABIERTA',
+          };
+        });
+
+        setVacantes(mapeadas);
+      } catch (err) {
+        console.error('Error cargando vacantes:', err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void cargarVacantes();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const areasDisponibles = [
+    'Todas',
+    ...Array.from(new Set(vacantes.map((v) => v.area))),
+  ];
+
+  const vacantesFiltradas = vacantes.filter((v) => {
     const coincideArea = areaActiva === 'Todas' || v.area === areaActiva;
+    const texto = busqueda.toLowerCase();
     const coincideTexto =
-      v.rol.toLowerCase().includes(busqueda.toLowerCase()) ||
-      v.proyecto.toLowerCase().includes(busqueda.toLowerCase());
+      v.rol.toLowerCase().includes(texto) ||
+      v.proyecto.toLowerCase().includes(texto) ||
+      v.descripcion.toLowerCase().includes(texto);
     return coincideArea && coincideTexto;
   });
 
@@ -85,7 +182,7 @@ export default function VacantesPage() {
 
       {/* FILTROS POR ÁREA */}
       <div className="flex items-center gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
-        {AREAS.map((area) => {
+        {areasDisponibles.map((area) => {
           const activo = areaActiva === area;
           return (
             <button
@@ -104,11 +201,21 @@ export default function VacantesPage() {
       </div>
 
       {/* LISTA DE VACANTES */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {vacantesFiltradas.map((vacante) => (
-          <VacancyCard key={vacante.id} {...vacante} />
-        ))}
-      </div>
+      {loading ? (
+        <div className="p-10 bg-[#09064a] rounded-2xl border border-indigo-300/20 text-center text-amber-50/70 text-sm">
+          Cargando vacantes abiertas...
+        </div>
+      ) : vacantesFiltradas.length === 0 ? (
+        <div className="p-10 bg-[#09064a] rounded-2xl border border-indigo-300/20 text-center text-amber-50/70 text-sm">
+          No hay vacantes abiertas que coincidan con tu búsqueda.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {vacantesFiltradas.map((vacante) => (
+            <VacancyCard key={vacante.id} {...vacante} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

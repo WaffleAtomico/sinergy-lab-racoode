@@ -2,6 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { authMock, serviceMock, student, admin } from './helpers/route-mocks';
 
+// Asegura que getAuthenticatedUser exista en el mock de ../src/lib/auth
+if (!('getAuthenticatedUser' in authMock)) {
+  (authMock as Record<string, unknown>).getAuthenticatedUser = vi.fn();
+}
+
+const getAuthenticatedUserMock = (
+  authMock as typeof authMock & { getAuthenticatedUser: ReturnType<typeof vi.fn> }
+).getAuthenticatedUser;
+
 vi.mock('../src/services/profile.service', () => ({
   ProfileService: vi.fn(function () {
     return serviceMock;
@@ -83,7 +92,7 @@ describe('profiles route', () => {
   });
 
   it('rejects profile creation without a session', async () => {
-    authMock.getAuthContext.mockResolvedValue(null);
+    getAuthenticatedUserMock.mockResolvedValue(null);
 
     const response = await POST(
       request('http://localhost/api/profiles', { fullName: 'Student' })
@@ -94,8 +103,8 @@ describe('profiles route', () => {
   });
 
   it('rejects profile creation with a non-institutional email', async () => {
-    authMock.getAuthContext.mockResolvedValue({
-      ...student,
+    getAuthenticatedUserMock.mockResolvedValue({
+      userId: student.userId,
       email: 'student@gmail.com',
     });
 
@@ -108,7 +117,10 @@ describe('profiles route', () => {
   });
 
   it('forces the student role and own id when a student creates a profile', async () => {
-    authMock.getAuthContext.mockResolvedValue(student);
+    getAuthenticatedUserMock.mockResolvedValue({
+      userId: student.userId,
+      email: student.email,
+    });
 
     const response = await POST(
       request('http://localhost/api/profiles', {
@@ -124,7 +136,10 @@ describe('profiles route', () => {
   });
 
   it('blocks a student from creating a profile for someone else', async () => {
-    authMock.getAuthContext.mockResolvedValue(student);
+    getAuthenticatedUserMock.mockResolvedValue({
+      userId: student.userId,
+      email: student.email,
+    });
 
     const response = await POST(
       request('http://localhost/api/profiles', {

@@ -16,11 +16,15 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = request.nextUrl;
-    const recipientId = searchParams.get('recipientId');
+    const recipientId =
+      searchParams.get('recipientId') ||
+      searchParams.get('recipient_id') ||
+      searchParams.get('user_id') ||
+      searchParams.get('userId');
 
     if (!recipientId) {
       return NextResponse.json(
-        { message: 'recipientId query parameter is required' },
+        { message: 'recipientId or user_id query parameter is required' },
         { status: 400 }
       );
     }

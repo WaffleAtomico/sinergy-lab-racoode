@@ -5,9 +5,10 @@ import {
   createApplication,
   updateApplication,
   deleteApplication,
+  getApplicationsByApplicant,
 } from '../../src/repositories/application.repository';
 import { createQuery, silenceConsoleError } from '../helpers/supabase-query';
-
+import { db } from '../../src/lib/supabase';
 const { mockFrom } = vi.hoisted(() => ({ mockFrom: vi.fn() }));
 
 vi.mock('../../src/lib/supabase', () => ({
@@ -134,5 +135,28 @@ describe('application.repository', () => {
     await expect(deleteApplication(1)).resolves.toBe(false);
 
     errorSpy.mockRestore();
+  });
+
+  it('obtiene postulaciones por aplicante correctamente', async () => {
+    const mockApps = [{ id: 1, vacancy_id: 2, applicant_id: 'user-1', status: 'pending' }];
+    vi.mocked(db.from).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ data: mockApps, error: null }),
+      }),
+    } as never);
+
+    const res = await getApplicationsByApplicant('user-1');
+    expect(res).toEqual(mockApps);
+  });
+
+  it('retorna arreglo vacío si falla getApplicationsByApplicant', async () => {
+    vi.mocked(db.from).mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ data: null, error: new Error('DB error') }),
+      }),
+    } as never);
+
+    const res = await getApplicationsByApplicant('user-1');
+    expect(res).toEqual([]);
   });
 });

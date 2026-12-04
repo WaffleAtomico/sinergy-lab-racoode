@@ -14,15 +14,27 @@ const mocks = vi.hoisted(() => {
     (...args: unknown[]) => { update: typeof updateMock }
   >(() => ({ update: updateMock }));
 
+  const supabaseClientMock = {
+    auth: {
+      getSession: vi.fn(),
+      onAuthStateChange: vi.fn(),
+      signInWithPassword: vi.fn(),
+      signUp: vi.fn(),
+      signOut: vi.fn(),
+    },
+    from: fromMock,
+  };
+
   return {
-    getSessionMock: vi.fn(),
-    onAuthStateChangeMock: vi.fn(),
-    signInWithPasswordMock: vi.fn(),
-    signUpMock: vi.fn(),
-    signOutMock: vi.fn(),
+    getSessionMock: supabaseClientMock.auth.getSession,
+    onAuthStateChangeMock: supabaseClientMock.auth.onAuthStateChange,
+    signInWithPasswordMock: supabaseClientMock.auth.signInWithPassword,
+    signUpMock: supabaseClientMock.auth.signUp,
+    signOutMock: supabaseClientMock.auth.signOut,
     eqMock,
     updateMock,
     fromMock,
+    supabaseClientMock,
   };
 });
 
@@ -56,17 +68,12 @@ vi.mock('react', async () => {
   };
 });
 
+vi.mock('../src/lib/supabase/client', () => ({
+  createClient: () => mocks.supabaseClientMock,
+}));
+
 vi.mock('../src/lib/supabase', () => ({
-  db: {
-    auth: {
-      getSession: mocks.getSessionMock,
-      onAuthStateChange: mocks.onAuthStateChangeMock,
-      signInWithPassword: mocks.signInWithPasswordMock,
-      signUp: mocks.signUpMock,
-      signOut: mocks.signOutMock,
-    },
-    from: mocks.fromMock,
-  },
+  db: mocks.supabaseClientMock,
 }));
 
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
@@ -191,6 +198,7 @@ describe('AuthContext', () => {
       },
       error: null,
     });
+    fetchMock.mockReset();
     fetchMock.mockResolvedValueOnce({
       ok: true,
       json: async () => ({
@@ -221,10 +229,14 @@ describe('AuthContext', () => {
 
     // register fallido al crear perfil en API
     mocks.signUpMock.mockResolvedValueOnce({
-      data: { user: { id: 'user-3' }, session: null },
+      data: { user: { id: 'user-3' }, session: { access_token: 'tok-3' } },
       error: null,
     });
-    fetchMock.mockResolvedValueOnce({ ok: false });
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ message: 'Error al crear perfil' }),
+    });
     const failedProfileReg = await captured.register({
       email: 'nuevo@iteso.mx',
       password: '123',
@@ -232,7 +244,10 @@ describe('AuthContext', () => {
       career_id: 1,
       semester: 2,
     });
-    expect(failedProfileReg.ok).toBe(false);
+    expect(failedProfileReg).toEqual({
+      ok: false,
+      error: 'Error al crear perfil',
+    });
 
     // register exitoso + catch si falla GET /api/profiles
     mocks.signUpMock.mockResolvedValueOnce({
@@ -242,6 +257,7 @@ describe('AuthContext', () => {
       },
       error: null,
     });
+    fetchMock.mockReset();
     fetchMock
       .mockResolvedValueOnce({ ok: true })
       .mockRejectedValueOnce(new Error('Network error'));
@@ -293,5 +309,69 @@ describe('AuthContext', () => {
       email: 'ignorado@iteso.mx',
     });
     expect(okRes).toEqual({ ok: true });
+  });
+
+  it('cubre errores de getSession, registro sin token y fallback de mensaje', async () => {
+    const cleanups: Array<() => void> = [];
+    effectRunner = (fn) => {
+      const cleanup = fn();
+      if (typeof cleanup === 'function') cleanups.push(cleanup);
+    };
+
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.getSessionMock.mockRejectedValueOnce(new Error('Fallo getSession'));
+
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    let captured!: ReturnType<typeof useAuth>;
+    function Consumer() {
+      captured = useAuth();
+      return null;
+    }
+
+    renderToStaticMarkup(el(AuthProvider, null, el(Consumer, null)));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // 1. register sin token de sesión (confirmación de correo pendiente)
+    mocks.signUpMock.mockResolvedValueOnce({
+      data: { user: { id: 'user-no-tok' }, session: null },
+      error: null,
+    });
+    const noTokenReg = await captured.register({
+      email: 'pendiente@iteso.mx',
+      password: '123',
+      full_name: 'Pendiente',
+      career_id: 1,
+      semester: 2,
+    });
+    expect(noTokenReg.ok).toBe(false);
+    expect(noTokenReg.error).toContain('Confirm email');
+
+    // 2. register con fallo en API sin campo "message" (usa fallback)
+    mocks.signUpMock.mockResolvedValueOnce({
+      data: { user: { id: 'user-err' }, session: { access_token: 'tok-err' } },
+      error: null,
+    });
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({}),
+    });
+    const fallbackErrReg = await captured.register({
+      email: 'err@iteso.mx',
+      password: '123',
+      full_name: 'Error',
+      career_id: 1,
+      semester: 2,
+    });
+    expect(fallbackErrReg).toEqual({
+      ok: false,
+      error:
+        'Cuenta creada en Auth, pero falló al guardar el perfil en la base de datos.',
+    });
+
+    consoleSpy.mockRestore();
+    cleanups.forEach((fn) => fn());
   });
 });

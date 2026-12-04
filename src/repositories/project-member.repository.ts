@@ -19,6 +19,18 @@ export async function getProjectMembersByProject(project_id: number): Promise<Pr
   return (result.data ?? []) as ProjectMember[];
 }
 
+export async function getProjectMembersByProfile(profile_id: string): Promise<ProjectMember[]> {
+  const result = await db
+    .from('project_members')
+    .select('*')
+    .eq('profile_id', profile_id);
+  if (result.error) {
+    console.error('Error fetching project members by profile:', result.error);
+    return [];
+  }
+  return (result.data ?? []) as ProjectMember[];
+}
+
 export async function getProjectMemberByProjectAndProfile(project_id: number, profile_id: string): Promise<ProjectMember | undefined> {
   const { data, error } = await db
     .from('project_members')
