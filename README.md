@@ -20,6 +20,15 @@ The session is stored in cookies by `@supabase/ssr`. `src/proxy.ts` refreshes it
 
 `GET /api/auth/me` returns the authenticated user and their profile. Roles live in `profiles.role` (`student` or `admin`); promote an admin directly in the database.
 
+## API documentation
+
+The HTTP API is documented with OpenAPI 3.0, split per resource under `src/docs/openapi/`:
+
+- `GET /docs` — human-readable reference.
+- `GET /openapi.json` — the spec, importable into Swagger UI or Postman.
+
+`tests/openapi.test.ts` fails when a route handler and the spec drift apart.
+
 ## Getting Started
 
 
