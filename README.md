@@ -20,6 +20,15 @@ The session is stored in cookies by `@supabase/ssr`. `src/proxy.ts` refreshes it
 
 `GET /api/auth/me` returns the authenticated user and their profile. Roles live in `profiles.role` (`student` or `admin`); promote an admin directly in the database.
 
+## API documentation
+
+The HTTP API is documented with OpenAPI 3.0, split per resource under `src/docs/openapi/`:
+
+- `GET /docs` — human-readable reference.
+- `GET /openapi.json` — the spec, importable into Swagger UI or Postman.
+
+`tests/openapi.test.ts` fails when a route handler and the spec drift apart.
+
 ## Getting Started
 
 
@@ -55,3 +64,23 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Performance testing (k6)
+
+Install k6 locally with `brew install k6` (macOS) or see the [k6 install docs](https://grafana.com/docs/k6/latest/set-up/install-k6/). Start the app (`npm run dev` or `npm run start`) and run:
+
+```bash
+npm run perf:smoke   # 2 VUs for 30s: p95 < 800ms, < 1% errors
+npm run perf:load    # ramps to 20 VUs: p95 < 1500ms, p99 < 2500ms, < 2% errors
+```
+
+k6 prints the full summary (durations, failure rate, checks, thresholds) to the terminal, and the scripts also write it to `k6-summary.json` for later inspection.
+
+To test a deployed preview instead of localhost:
+
+```bash
+k6 run -e BASE_URL=https://your-preview.vercel.app tests/performance/smoke.js
+```
+
+The scripts only issue GET requests to public routes (home page and read-only `/api/*`), so they never write to Supabase. The k6 scripts are excluded from Vitest and SonarQube. CI runs them via `.github/workflows/k6-performance.yml` on Vercel preview deployments, and builds the app locally on pull requests (or manually via `workflow_dispatch`). Each CI run shows the summary in the job log and the Actions run summary, uploads `k6-summary.json` as an artifact, and on pull requests posts (and updates) a comment with the results.
+

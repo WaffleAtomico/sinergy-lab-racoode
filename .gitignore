@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+k6-summary.json
 
 # next.js
 /.next/
