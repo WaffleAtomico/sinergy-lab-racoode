@@ -198,6 +198,7 @@ describe('AuthContext', () => {
       },
       error: null,
     });
+    fetchMock.mockReset();
     fetchMock.mockResolvedValueOnce({
       ok: true,
       json: async () => ({
@@ -231,6 +232,7 @@ describe('AuthContext', () => {
       data: { user: { id: 'user-3' }, session: null },
       error: null,
     });
+    fetchMock.mockReset();
     fetchMock.mockResolvedValueOnce({
       ok: false,
       json: async () => ({ message: 'Error al crear perfil' }),
@@ -242,7 +244,10 @@ describe('AuthContext', () => {
       career_id: 1,
       semester: 2,
     });
-    expect(failedProfileReg.ok).toBe(false);
+    expect(failedProfileReg).toEqual({
+      ok: false,
+      error: 'Error al crear perfil',
+    });
 
     // register exitoso + catch si falla GET /api/profiles
     mocks.signUpMock.mockResolvedValueOnce({
@@ -252,6 +257,7 @@ describe('AuthContext', () => {
       },
       error: null,
     });
+    fetchMock.mockReset();
     fetchMock
       .mockResolvedValueOnce({ ok: true })
       .mockRejectedValueOnce(new Error('Network error'));
