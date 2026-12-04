@@ -229,7 +229,7 @@ describe('AuthContext', () => {
 
     // register fallido al crear perfil en API
     mocks.signUpMock.mockResolvedValueOnce({
-      data: { user: { id: 'user-3' }, session: null },
+      data: { user: { id: 'user-3' }, session: { access_token: 'tok-3' } },
       error: null,
     });
     fetchMock.mockReset();
