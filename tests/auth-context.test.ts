@@ -231,7 +231,10 @@ describe('AuthContext', () => {
       data: { user: { id: 'user-3' }, session: null },
       error: null,
     });
-    fetchMock.mockResolvedValueOnce({ ok: false });
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ message: 'Error al crear perfil' }),
+    });
     const failedProfileReg = await captured.register({
       email: 'nuevo@iteso.mx',
       password: '123',

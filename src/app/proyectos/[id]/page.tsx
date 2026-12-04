@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Button } from '../../../components/Button';
 import { StatusBadge } from '../../../components/StatusBadge';
@@ -50,6 +50,7 @@ function DetalleProyectoContent() {
   const [liderNombre, setLiderNombre] = useState<string>('Líder de Proyecto');
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Estado del formulario para agregar vacante (solo líder aprobado)
   const [mostrarFormVacante, setMostrarFormVacante] = useState(false);
@@ -63,60 +64,69 @@ function DetalleProyectoContent() {
   const [creandoVacante, setCreandoVacante] = useState(false);
   const [vacError, setVacError] = useState<string | null>(null);
 
-  const cargarTodo = useCallback(async () => {
+  useEffect(() => {
     if (!id) return;
-    await Promise.resolve();
+    let active = true;
 
-    try {
-      setLoading(true);
-      setNotFound(false);
+    async function loadTodo() {
+      await Promise.resolve();
+      if (!active) return;
 
-      const [projRes, vacRes, carRes] = await Promise.all([
-        fetch(`/api/projects?id=${id}`),
-        fetch(`/api/vacancies?projectId=${id}`),
-        fetch('/api/careers').catch(() => null),
-      ]);
+      try {
+        setLoading(true);
+        setNotFound(false);
 
-      if (!projRes.ok) {
-        setNotFound(true);
-        return;
-      }
+        const [projRes, vacRes, carRes] = await Promise.all([
+          fetch(`/api/projects?id=${id}`),
+          fetch(`/api/vacancies?projectId=${id}`),
+          fetch('/api/careers').catch(() => null),
+        ]);
 
-      const projData: RealProject = await projRes.json();
-      setProyecto(projData);
+        if (!active) return;
 
-      if (vacRes.ok) {
-        const vacData = await vacRes.json();
-        setVacantes(Array.isArray(vacData) ? vacData : []);
-      }
+        if (!projRes.ok) {
+          setNotFound(true);
+          return;
+        }
 
-      if (carRes && carRes.ok) {
-        const carData = await carRes.json();
-        setCarreras(Array.isArray(carData) ? carData : []);
-      }
+        const projData: RealProject = await projRes.json();
+        if (!active) return;
+        setProyecto(projData);
 
-      if (projData.created_by) {
-        if (userId === projData.created_by && userName) {
-          setLiderNombre(userName);
-        } else {
-          const profRes = await fetch(`/api/profiles?id=${projData.created_by}`);
-          if (profRes.ok) {
-            const profData = await profRes.json();
-            if (profData?.full_name) setLiderNombre(profData.full_name);
+        if (vacRes.ok) {
+          const vacData = await vacRes.json();
+          if (active) setVacantes(Array.isArray(vacData) ? vacData : []);
+        }
+
+        if (carRes && carRes.ok) {
+          const carData = await carRes.json();
+          if (active) setCarreras(Array.isArray(carData) ? carData : []);
+        }
+
+        if (projData.created_by) {
+          if (userId === projData.created_by && userName) {
+            setLiderNombre(userName);
+          } else {
+            const profRes = await fetch(`/api/profiles?id=${projData.created_by}`);
+            if (active && profRes.ok) {
+              const profData = await profRes.json();
+              if (profData?.full_name) setLiderNombre(profData.full_name);
+            }
           }
         }
+      } catch (err) {
+        console.error('Error cargando detalle del proyecto:', err);
+        if (active) setNotFound(true);
+      } finally {
+        if (active) setLoading(false);
       }
-    } catch (err) {
-      console.error('Error cargando detalle del proyecto:', err);
-      setNotFound(true);
-    } finally {
-      setLoading(false);
     }
-  }, [id, userId, userName]);
 
-  useEffect(() => {
-    void cargarTodo();
-  }, [cargarTodo]);
+    void loadTodo();
+    return () => {
+      active = false;
+    };
+  }, [id, userId, userName, reloadKey]);
 
   const handleCrearVacante = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,7 +176,7 @@ function DetalleProyectoContent() {
       setVacIsUrgent(false);
       setVacDescripcion('');
       setMostrarFormVacante(false);
-      await cargarTodo();
+      setReloadKey((k) => k + 1);
     } catch (err) {
       setVacError(
         err instanceof Error ? err.message : 'No se pudo publicar la vacante.'

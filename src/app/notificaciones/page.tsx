@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
 
@@ -23,34 +23,40 @@ export default function NotificacionesPage() {
   const [loading, setLoading] = useState(true);
   const [soloNoLeidas, setSoloNoLeidas] = useState(false);
 
-  const cargarNotificaciones = useCallback(async () => {
-    await Promise.resolve();
-
-    if (!user?.id) {
-      setNotificaciones([]);
-      setLoading(false);
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const res = await fetch(`/api/notifications?recipientId=${user.id}`);
-      if (res.ok) {
-        const data = await res.json();
-        setNotificaciones(Array.isArray(data) ? data : []);
-      }
-    } catch (error) {
-      console.error('Error cargando notificaciones:', error);
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
-
   useEffect(() => {
-    if (!authLoading) {
-      void cargarNotificaciones();
+    if (authLoading) return;
+    let active = true;
+
+    async function loadNotificaciones() {
+      await Promise.resolve();
+      if (!active) return;
+
+      if (!user?.id) {
+        setNotificaciones([]);
+        setLoading(false);
+        return;
+      }
+
+      try {
+        setLoading(true);
+        const res = await fetch(`/api/notifications?recipientId=${user.id}`);
+        if (!active) return;
+        if (res.ok) {
+          const data = await res.json();
+          setNotificaciones(Array.isArray(data) ? data : []);
+        }
+      } catch (error) {
+        console.error('Error cargando notificaciones:', error);
+      } finally {
+        if (active) setLoading(false);
+      }
     }
-  }, [authLoading, cargarNotificaciones]);
+
+    void loadNotificaciones();
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user]);
 
   const marcarComoLeida = async (id: number) => {
     const now = new Date().toISOString();
