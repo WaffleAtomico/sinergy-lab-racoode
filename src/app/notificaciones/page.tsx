@@ -1,46 +1,112 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
+import { useAuth } from '../../context/AuthContext';
 
-const NOTIFICACIONES_INICIALES = [
-  {
-    id: 1,
-    tipo: 'Postulación',
-    titulo: 'Tu postulación en BioCampus fue aceptada',
-    mensaje: 'Andrea Morales te agregó como colaborador en el equipo de Desarrollo Frontend.',
-    fecha: 'Hace 2 horas',
-    leida: false,
-  },
-  {
-    id: 2,
-    tipo: 'Avance',
-    titulo: 'Nuevo avance publicado en BioCampus',
-    mensaje: 'Sofía Reyes subió los wireframes de alta fidelidad del mapa térmico.',
-    fecha: 'Hace 1 día',
-    leida: false,
-  },
-  {
-    id: 3,
-    tipo: 'Sistema',
-    titulo: 'Recordatorio de actualización de proyecto',
-    mensaje: 'Han pasado 15 días desde el último reporte de avance de tu equipo.',
-    fecha: 'Hace 3 días',
-    leida: true,
-  },
-];
+interface NotificacionReal {
+  id: number;
+  notification_type?: string;
+  type?: string;
+  tipo?: string;
+  title?: string;
+  titulo?: string;
+  message?: string;
+  mensaje?: string;
+  read_at?: string | null;
+  created_at?: string;
+}
 
 export default function NotificacionesPage() {
-  const [notificaciones, setNotificaciones] = useState(NOTIFICACIONES_INICIALES);
+  const { user, isLoading: authLoading } = useAuth();
+  const [notificaciones, setNotificaciones] = useState<NotificacionReal[]>([]);
+  const [loading, setLoading] = useState(true);
   const [soloNoLeidas, setSoloNoLeidas] = useState(false);
 
-  const marcarTodasLeidas = () => {
-    setNotificaciones((prev) => prev.map((n) => ({ ...n, leida: true })));
+  useEffect(() => {
+    if (authLoading || !user?.id) return;
+
+    const userId = user.id;
+    let active = true;
+
+    async function cargarNotificaciones() {
+      try {
+        const res = await fetch(`/api/notifications?recipientId=${userId}`);
+        if (active && res.ok) {
+          const data = await res.json();
+          setNotificaciones(Array.isArray(data) ? data : []);
+        }
+      } catch (error) {
+        console.error('Error cargando notificaciones:', error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void cargarNotificaciones();
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user?.id]);
+
+  const marcarComoLeida = async (id: number) => {
+    const now = new Date().toISOString();
+    setNotificaciones((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, read_at: now } : n))
+    );
+
+    try {
+      await fetch(`/api/notifications?id=${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ readAt: now }),
+      });
+      window.dispatchEvent(new Event('notifications-updated'));
+    } catch (error) {
+      console.error('Error marcando notificación como leída:', error);
+    }
+  };
+
+  const marcarTodasLeidas = async () => {
+    const noLeidas = notificaciones.filter((n) => !n.read_at);
+    if (noLeidas.length === 0) return;
+
+    const now = new Date().toISOString();
+    setNotificaciones((prev) => prev.map((n) => ({ ...n, read_at: now })));
+
+    try {
+      await Promise.all(
+        noLeidas.map((n) =>
+          fetch(`/api/notifications?id=${n.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ readAt: now }),
+          })
+        )
+      );
+      window.dispatchEvent(new Event('notifications-updated'));
+    } catch (error) {
+      console.error('Error marcando todas como leídas:', error);
+    }
+  };
+
+  const formatearFecha = (fechaIso?: string) => {
+    if (!fechaIso) return 'Reciente';
+    const fecha = new Date(fechaIso);
+    if (Number.isNaN(fecha.getTime())) return 'Reciente';
+    return fecha.toLocaleDateString('es-MX', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   };
 
   const listaVisible = soloNoLeidas
-    ? notificaciones.filter((n) => !n.leida)
+    ? notificaciones.filter((n) => !n.read_at)
     : notificaciones;
+
+  const noLeidasCount = notificaciones.filter((n) => !n.read_at).length;
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-16 sm:pb-20 flex flex-col gap-8">
@@ -54,7 +120,12 @@ export default function NotificacionesPage() {
           </p>
         </div>
 
-        <Button onClick={marcarTodasLeidas} variant="secondary" size="sm">
+        <Button
+          onClick={marcarTodasLeidas}
+          variant="secondary"
+          size="sm"
+          disabled={noLeidasCount === 0}
+        >
           Marcar todas como leídas
         </Button>
       </div>
@@ -72,48 +143,64 @@ export default function NotificacionesPage() {
           variant={soloNoLeidas ? 'primary' : 'secondary'}
           size="sm"
         >
-          No leídas ({notificaciones.filter((n) => !n.leida).length})
+          No leídas ({noLeidasCount})
         </Button>
       </div>
 
       <div className="flex flex-col gap-3">
-        {listaVisible.length === 0 ? (
+        {loading && user?.id ? (
           <div className="p-10 bg-[#09064a] rounded-2xl border border-indigo-300/20 text-center text-amber-50/70 text-sm">
-            No tienes notificaciones pendientes.
+            Cargando tus notificaciones...
+          </div>
+        ) : listaVisible.length === 0 ? (
+          <div className="p-10 bg-[#09064a] rounded-2xl border border-indigo-300/20 text-center text-amber-50/70 text-sm">
+            No tienes notificaciones pendientes por el momento.
           </div>
         ) : (
-          listaVisible.map((item) => (
-            <div
-              key={item.id}
-              className={`p-5 rounded-2xl border transition flex flex-col sm:flex-row justify-between items-start gap-4 ${
-                item.leida
-                  ? 'bg-[#09064a]/60 border-indigo-300/15'
-                  : 'bg-[#09064a] border-purple-500/50 shadow-md shadow-purple-900/20'
-              }`}
-            >
-              <div className="flex items-start gap-3.5">
-                <span
-                  className={`mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${
-                    item.leida ? 'bg-indigo-300/30' : 'bg-purple-500'
-                  }`}
-                />
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2.5 py-0.5 bg-[#130e66] rounded-full text-indigo-300 text-[11px] font-semibold font-['Jost'] uppercase">
-                      {item.tipo}
-                    </span>
-                    <span className="text-amber-50/60 text-xs">{item.fecha}</span>
+          listaVisible.map((item) => {
+            const leida = Boolean(item.read_at);
+            const tipo = item.notification_type || item.type || item.tipo || 'Aviso';
+            const titulo = item.title || item.titulo || 'Notificación';
+            const mensaje = item.message || item.mensaje || '';
+
+            return (
+              <div
+                key={item.id}
+                onClick={() => {
+                  if (!leida) void marcarComoLeida(item.id);
+                }}
+                className={`p-5 rounded-2xl border transition flex flex-col sm:flex-row justify-between items-start gap-4 ${
+                  leida
+                    ? 'bg-[#09064a]/60 border-indigo-300/15'
+                    : 'bg-[#09064a] border-purple-500/50 shadow-md shadow-purple-900/20 cursor-pointer hover:border-purple-400'
+                }`}
+              >
+                <div className="flex items-start gap-3.5">
+                  <span
+                    className={`mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${
+                      leida ? 'bg-indigo-300/30' : 'bg-purple-500'
+                    }`}
+                  />
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2.5 py-0.5 bg-[#130e66] rounded-full text-indigo-300 text-[11px] font-semibold font-['Jost'] uppercase">
+                        {tipo}
+                      </span>
+                      <span className="text-amber-50/60 text-xs">
+                        {formatearFecha(item.created_at)}
+                      </span>
+                    </div>
+                    <h3 className="text-amber-50 text-base font-bold font-['Jost']">
+                      {titulo}
+                    </h3>
+                    <p className="text-amber-50/75 text-sm leading-relaxed">
+                      {mensaje}
+                    </p>
                   </div>
-                  <h3 className="text-amber-50 text-base font-bold font-['Jost']">
-                    {item.titulo}
-                  </h3>
-                  <p className="text-amber-50/75 text-sm leading-relaxed">
-                    {item.mensaje}
-                  </p>
                 </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>

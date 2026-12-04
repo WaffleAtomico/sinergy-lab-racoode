@@ -1,59 +1,124 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ProjectCard } from '../../components/ProjectCard';
 
 const ESTADOS = ['Todos', 'RECLUTANDO', 'EN DESARROLLO', 'FINALIZADO'];
 
-const PROYECTOS = [
-  {
-    id: 1,
-    estado: 'RECLUTANDO',
-    titulo: 'BioCampus: Monitor Sensorial de Microclimas',
-    descripcion:
-      'Red de nodos IoT de bajo costo para medir temperatura, humedad y radiación UV en áreas verdes del campus.',
-    tags: ['IoT', 'Sustentabilidad', 'Hardware'],
-    vacantes: 2,
-    lider: 'Andrea Morales',
-  },
-  {
-    id: 2,
-    estado: 'EN DESARROLLO',
-    titulo: 'Rutas ITESO: Movilidad Compartida',
-    descripcion:
-      'Aplicación móvil para coordinar traslados seguros entre estudiantes con verificación institucional.',
-    tags: ['Móvil', 'React Native', 'Backend'],
-    vacantes: 1,
-    lider: 'Mateo Silva',
-  },
-  {
-    id: 3,
-    estado: 'RECLUTANDO',
-    titulo: 'AuraLab: Simulador de Circuitos en Web',
-    descripcion:
-      'Entorno interactivo en navegador para prácticas de electrónica digital y microcontroladores.',
-    tags: ['Web', 'TypeScript', 'Educación'],
-    vacantes: 3,
-    lider: 'Carlos Ibarra',
-  },
-  {
-    id: 4,
-    estado: 'FINALIZADO',
-    titulo: 'EcoMap: Puntos de Reciclaje Inteligente',
-    descripcion:
-      'Mapa interactivo del campus con clasificación de residuos y métricas de reciclaje por edificio.',
-    tags: ['Mapas', 'Sustentabilidad', 'Frontend'],
-    vacantes: 0,
-    lider: 'Valeria Gómez',
-  },
-];
+interface RawProject {
+  id: number;
+  title: string;
+  description: string;
+  estimated_duration_months?: number;
+  created_by?: string;
+  moderation_status?: string;
+  project_status?: string | null;
+}
+
+interface RawVacancy {
+  id: number;
+  project_id: number;
+  status: string;
+}
+
+interface RawProfile {
+  id: string;
+  full_name?: string;
+}
 
 export default function ProyectosPage() {
   const [estadoActivo, setEstadoActivo] = useState('Todos');
   const [busqueda, setBusqueda] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [proyectos, setProyectos] = useState<
+    Array<{
+      id: number;
+      estado: string;
+      titulo: string;
+      descripcion: string;
+      tags: string[];
+      vacantes: number;
+      lider: string;
+    }>
+  >([]);
 
-  const proyectosFiltrados = PROYECTOS.filter((p) => {
+  useEffect(() => {
+    let active = true;
+
+    async function cargarProyectos() {
+      try {
+        setLoading(true);
+        const [projRes, vacRes, profRes] = await Promise.all([
+          fetch('/api/projects?limit=100'),
+          fetch('/api/vacancies').catch(() => null),
+          fetch('/api/profiles?limit=200').catch(() => null),
+        ]);
+
+        if (!active) return;
+
+        const projData: RawProject[] = projRes.ok ? await projRes.json() : [];
+        const vacData: RawVacancy[] =
+          vacRes && vacRes.ok ? await vacRes.json() : [];
+        const profData: RawProfile[] =
+          profRes && profRes.ok ? await profRes.json() : [];
+
+        const profilesMap = new Map<string, string>();
+        if (Array.isArray(profData)) {
+          profData.forEach((p) => {
+            if (p.id && p.full_name) profilesMap.set(p.id, p.full_name);
+          });
+        }
+
+        const aprobados = (Array.isArray(projData) ? projData : []).filter(
+          (p) => (p.moderation_status || '').toLowerCase() === 'approved'
+        );
+
+        const mapeados = aprobados.map((p) => {
+          const vacantesAbiertas = (Array.isArray(vacData) ? vacData : []).filter(
+            (v) =>
+              Number(v.project_id) === Number(p.id) &&
+              (v.status || 'open').toLowerCase() === 'open'
+          ).length;
+
+          const rawStatus = (p.project_status || 'recruiting').toLowerCase();
+          let estadoLegible = 'RECLUTANDO';
+          if (rawStatus === 'in_progress' || rawStatus === 'en desarrollo' || rawStatus === 'active') {
+            estadoLegible = 'EN DESARROLLO';
+          } else if (rawStatus === 'completed' || rawStatus === 'finalizado') {
+            estadoLegible = 'FINALIZADO';
+          }
+
+          return {
+            id: p.id,
+            estado: estadoLegible,
+            titulo: p.title,
+            descripcion: p.description,
+            tags: p.estimated_duration_months
+              ? [`${p.estimated_duration_months} meses`]
+              : [],
+            vacantes: vacantesAbiertas,
+            lider:
+              (p.created_by && profilesMap.get(p.created_by)) ||
+              'Líder RACOODE',
+          };
+        });
+
+        setProyectos(mapeados);
+      } catch (err) {
+        console.error('Error cargando proyectos:', err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void cargarProyectos();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const proyectosFiltrados = proyectos.filter((p) => {
     const coincideEstado =
       estadoActivo === 'Todos' || p.estado === estadoActivo;
     const texto = busqueda.toLowerCase();
@@ -92,7 +157,7 @@ export default function ProyectosPage() {
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre, líder o tecnología..."
+            placeholder="Buscar por nombre, líder o duración..."
             className="w-full px-4 py-2.5 bg-[#130e66] rounded-xl border border-indigo-300/25 text-amber-50 placeholder:text-amber-50/50 text-sm focus:outline-none focus:border-purple-500 transition"
           />
         </div>
@@ -114,7 +179,11 @@ export default function ProyectosPage() {
       </div>
 
       {/* LISTADO DE PROYECTOS */}
-      {proyectosFiltrados.length === 0 ? (
+      {loading ? (
+        <div className="p-10 bg-[#09064a] rounded-2xl border border-indigo-300/20 text-center text-amber-50/70 text-sm">
+          Cargando catálogo de proyectos...
+        </div>
+      ) : proyectosFiltrados.length === 0 ? (
         <div className="p-10 bg-[#09064a] rounded-2xl border border-indigo-300/20 text-center text-amber-50/70 text-sm">
           No se encontraron proyectos con esos criterios.
         </div>
